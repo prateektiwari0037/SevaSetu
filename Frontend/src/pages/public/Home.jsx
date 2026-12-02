@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Search,
   MapPin,
@@ -29,6 +30,34 @@ import { useLanguage } from '../../context/LanguageContext';
 export default function Home() {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const shouldReduceMotion = useReducedMotion();
+
+  const whyChooseFeatures = [
+    {
+      icon: ShieldCheck,
+      iconClasses: 'bg-emerald-100 text-emerald-700',
+      titleKey: 'feature1Title',
+      descKey: 'feature1Desc',
+    },
+    {
+      icon: FileCheck,
+      iconClasses: 'bg-blue-100 text-blue-700',
+      titleKey: 'feature2Title',
+      descKey: 'feature2Desc',
+    },
+    {
+      icon: CheckCircle2,
+      iconClasses: 'bg-amber-100 text-amber-700',
+      titleKey: 'feature3Title',
+      descKey: 'feature3Desc',
+    },
+    {
+      icon: Store,
+      iconClasses: 'bg-purple-100 text-purple-700',
+      titleKey: 'feature4Title',
+      descKey: 'feature4Desc',
+    },
+  ];
 
   const [categories, setCategories] = useState([]);
   const [featuredProviders, setFeaturedProviders] = useState([]);
@@ -407,37 +436,30 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">{t('feature1Title')}</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{t('feature1Desc')}</p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
-                <FileCheck className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">{t('feature2Title')}</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{t('feature2Desc')}</p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">{t('feature3Title')}</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{t('feature3Desc')}</p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
-                <Store className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">{t('feature4Title')}</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{t('feature4Desc')}</p>
-            </div>
+            {whyChooseFeatures.map(({ icon: FeatureIcon, iconClasses, titleKey, descKey }, index) => (
+              <motion.div
+                key={titleKey}
+                initial={shouldReduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={
+                  shouldReduceMotion
+                    ? { duration: 0 }
+                    : { duration: 0.7, delay: index * 0.15, ease: [0.22, 1, 0.36, 1] }
+                }
+                className="h-full"
+              >
+                <div className="group h-full bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+                  <div
+                    className={`w-12 h-12 rounded-xl ${iconClasses} flex items-center justify-center transition-transform duration-300 ease-out group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100`}
+                  >
+                    <FeatureIcon className="w-6 h-6" />
+                  </div>
+                  <h4 className="font-bold text-slate-900 text-base">{t(titleKey)}</h4>
+                  <p className="text-xs text-slate-600 leading-relaxed">{t(descKey)}</p>
+                </div>
+              </motion.div>
+            ))}
           </div>
         </div>
       </section>
