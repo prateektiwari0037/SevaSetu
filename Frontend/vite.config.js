@@ -28,6 +28,17 @@ export default defineConfig({
       }
     }
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-motion': ['framer-motion'],
+          'vendor-ui': ['lucide-react', 'axios', 'clsx', 'tailwind-merge'],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
