@@ -1,0 +1,13 @@
+.git
+.gitignore
+**/node_modules
+**/.env
+**/.env*.local
+Frontend/dist
+Backend/uploads
+Backend/tests
+Frontend/src/test
+Frontend/scripts
+docs/ui-redesign
+.ui-redesign-*.mjs
+*.log

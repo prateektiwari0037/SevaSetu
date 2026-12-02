@@ -1,8 +1,14 @@
 {
   "name": "sevasetu-platform",
   "version": "1.0.0",
+  "type": "module",
   "description": "SevaSetu – Hyperlocal Service Marketplace Platform",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
+    "build": "npm --prefix Frontend run build",
+    "vercel-build": "npm --prefix Frontend run build",
     "dev:backend": "npm --prefix Backend run dev",
     "dev:frontend": "npm --prefix Frontend run dev",
     "build:frontend": "npm --prefix Frontend run build",

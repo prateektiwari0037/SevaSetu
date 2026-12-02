@@ -3,8 +3,11 @@ import axios from 'axios';
 const TOKEN_KEY = 'sevasetu_token';
 const USER_KEY = 'sevasetu_user';
 
+const API_ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+export const API_BASE_URL = API_ORIGIN ? `${API_ORIGIN}/api/v1` : '/api/v1';
+
 const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: API_BASE_URL,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -29,7 +32,7 @@ let refreshPromise = null;
 const refreshAccessToken = () => {
   if (!refreshPromise) {
     refreshPromise = axios
-      .post('/api/v1/auth/refresh', {}, { withCredentials: true })
+      .post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true })
       .then((res) => {
         const newToken = res.data?.data?.token;
         if (!newToken) throw new Error('No token in refresh response');
