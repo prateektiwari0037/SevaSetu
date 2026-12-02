@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import {
   CreditCard,
@@ -13,6 +14,7 @@ import {
 import api from '../../services/api';
 
 export default function AdminPayments() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
@@ -23,6 +25,7 @@ export default function AdminPayments() {
         const res = await api.get('/payments/history');
         setPayments(res.data);
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchPayments });
         console.error('Failed to load payments history:', err);
       } finally {
         setLoading(false);
@@ -39,6 +42,8 @@ export default function AdminPayments() {
     if (!statusFilter) return true;
     return p.status === statusFilter;
   });
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   return (
     <div className="space-y-6">
@@ -58,7 +63,7 @@ export default function AdminPayments() {
           <span className="text-2xl font-bold text-slate-900 mt-1 block">
             ₹{totalGross.toLocaleString('en-IN')}
           </span>
-          <p className="text-[11px] text-slate-400 mt-0.5">Total collected through online & COD orders</p>
+          <p className="text-xs text-slate-400 mt-0.5">Total collected through online & COD orders</p>
         </div>
 
         <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-xs">
@@ -68,7 +73,7 @@ export default function AdminPayments() {
           <span className="text-2xl font-bold text-emerald-600 mt-1 block">
             ₹{platformEarnings.toLocaleString('en-IN')}
           </span>
-          <p className="text-[11px] text-slate-400 mt-0.5">Retained platform service commissions</p>
+          <p className="text-xs text-slate-400 mt-0.5">Retained platform service commissions</p>
         </div>
 
         <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-xs">
@@ -76,7 +81,7 @@ export default function AdminPayments() {
           <span className="text-2xl font-bold text-blue-600 mt-1 block">
             ₹{providerDisbursed.toLocaleString('en-IN')}
           </span>
-          <p className="text-[11px] text-slate-400 mt-0.5">Net earnings payable to verified technicians</p>
+          <p className="text-xs text-slate-400 mt-0.5">Net earnings payable to verified technicians</p>
         </div>
       </div>
 
@@ -87,6 +92,7 @@ export default function AdminPayments() {
             Transaction Ledger ({filteredPayments.length})
           </h2>
           <select
+            aria-label="Payment status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="text-xs px-3 py-1.5 rounded-xl border border-slate-200 bg-white"
@@ -106,7 +112,7 @@ export default function AdminPayments() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-xs">
                   <th className="py-3.5 px-4">Transaction ID</th>
                   <th className="py-3.5 px-4">Booking Ref</th>
                   <th className="py-3.5 px-4">Customer</th>
@@ -134,7 +140,7 @@ export default function AdminPayments() {
                         {p.booking?.customer?.fullName || 'Customer'}
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 uppercase">
+                        <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 uppercase">
                           {p.paymentMethod}
                         </span>
                       </td>
@@ -143,7 +149,7 @@ export default function AdminPayments() {
                       <td className="py-3.5 px-4 font-semibold text-blue-600">₹{prov}</td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
                             p.status === 'SUCCESSFUL'
                               ? 'bg-emerald-100 text-emerald-800'
                               : p.status === 'FAILED'
@@ -154,7 +160,7 @@ export default function AdminPayments() {
                           {p.status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
+                      <td className="py-3.5 px-4 text-slate-500 text-xs">
                         {new Date(p.createdAt).toLocaleDateString('en-IN')}
                       </td>
                     </tr>

@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
@@ -14,6 +15,7 @@ import {
 import api from '../../services/api';
 
 export default function CompareQuotations() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -28,6 +30,7 @@ export default function CompareQuotations() {
       const res = await api.get(`/service-requests/${id}`);
       setRequest(res.data);
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchRequest });
       console.error('Failed to load quotation request:', err);
     } finally {
       setLoading(false);
@@ -63,6 +66,8 @@ export default function CompareQuotations() {
       setSelectingId(null);
     }
   };
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   if (loading) {
     return (
@@ -118,7 +123,7 @@ export default function CompareQuotations() {
       <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 bg-primary-50 px-2.5 py-1 rounded-md">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary-700 bg-primary-50 px-2.5 py-1 rounded-md">
               {request.service?.name}
             </span>
             <h1 className="text-2xl font-extrabold text-slate-900 mt-2">{request.title}</h1>
@@ -127,7 +132,7 @@ export default function CompareQuotations() {
             className={`px-3.5 py-1 text-xs font-bold uppercase rounded-full ${
               isConfirmed
                 ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                : 'bg-purple-100 text-purple-800 border border-purple-200'
+                : 'bg-primary-100 text-primary-800 border border-primary-200'
             }`}
           >
             {request.status}
@@ -140,17 +145,17 @@ export default function CompareQuotations() {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs text-slate-500 pt-2">
           <div>
-            <span className="block text-[10px] text-slate-400 font-bold uppercase">Location</span>
+            <span className="block text-xs text-slate-400 font-bold uppercase">Location</span>
             <span className="font-semibold text-slate-800">{request.address} ({request.pincode})</span>
           </div>
           <div>
-            <span className="block text-[10px] text-slate-400 font-bold uppercase">Preferred Date</span>
+            <span className="block text-xs text-slate-400 font-bold uppercase">Preferred Date</span>
             <span className="font-semibold text-slate-800">
               {new Date(request.preferredDate).toLocaleDateString()}
             </span>
           </div>
           <div>
-            <span className="block text-[10px] text-slate-400 font-bold uppercase">Time Slot</span>
+            <span className="block text-xs text-slate-400 font-bold uppercase">Time Slot</span>
             <span className="font-semibold text-slate-800">{request.preferredTimeSlot}</span>
           </div>
         </div>
@@ -210,7 +215,7 @@ export default function CompareQuotations() {
                           </p>
                           <div className="flex items-center text-amber-500 text-xs font-bold mt-0.5">
                             <Star className="w-3.5 h-3.5 fill-amber-400 mr-1" />
-                            <span>{quote.provider?.ratingAverage || 5.0}</span>
+                            <span>{quote.provider?.ratingAverage || 'New'}</span>
                             <span className="text-slate-400 font-normal ml-1">
                               ({quote.provider?.experienceYears} yrs exp)
                             </span>
@@ -232,7 +237,7 @@ export default function CompareQuotations() {
                     {/* Price and Duration */}
                     <div className="grid grid-cols-2 gap-3 my-4 p-3.5 bg-slate-50 rounded-2xl border border-slate-100 text-xs">
                       <div>
-                        <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                        <span className="text-xs text-slate-400 uppercase font-bold block">
                           Quoted Total
                         </span>
                         <span className="text-xl font-extrabold text-slate-900 mt-0.5 block">
@@ -240,7 +245,7 @@ export default function CompareQuotations() {
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                        <span className="text-xs text-slate-400 uppercase font-bold block">
                           Est. Duration
                         </span>
                         <span className="text-xs font-bold text-slate-800 mt-1 block">
@@ -252,7 +257,7 @@ export default function CompareQuotations() {
                     {/* Technician Notes */}
                     {quote.notes && (
                       <div className="text-xs text-slate-600 bg-white p-3 rounded-xl border border-slate-100 leading-relaxed">
-                        <strong className="text-slate-800 block text-[11px] mb-1">
+                        <strong className="text-slate-800 block text-xs mb-1">
                           Technician Proposal & Scope:
                         </strong>
                         {quote.notes}
@@ -276,7 +281,7 @@ export default function CompareQuotations() {
                         type="button"
                         disabled={selectingId === quote.id}
                         onClick={() => handleSelectQuotation(quote.id)}
-                        className="w-full py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center space-x-2"
+                        className="w-full py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-xs transition flex items-center justify-center space-x-2"
                       >
                         <span>
                           {selectingId === quote.id

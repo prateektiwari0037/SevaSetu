@@ -67,13 +67,38 @@ export const getServiceByIdOrSlug = async (req, res, next) => {
       .populate({
         path: 'providerId',
         match: { verificationStatus: 'APPROVED', isAvailable: true },
-        populate: { path: 'userId', select: 'fullName email phone' },
+        select: '-documents -verifiedByAdminId -verificationNotes -rejectionReason -permanentAddress',
+        populate: { path: 'userId', select: 'fullName avatarUrl accountStatus' },
       })
       .lean();
 
     service.id = service._id.toString();
     service.category = service.categoryId;
-    service.providerServices = providerServices.filter((ps) => ps.providerId);
+    service.providerServices = providerServices
+      .filter((ps) => ps.providerId && (!ps.providerId.userId || ps.providerId.userId.accountStatus === 'ACTIVE'))
+      .map((ps) => {
+        const prov = ps.providerId;
+        const provUser = prov.userId && typeof prov.userId === 'object' ? prov.userId : null;
+        return {
+          ...ps,
+          id: ps._id.toString(),
+          providerId: prov._id.toString(),
+          provider: {
+            ...prov,
+            id: prov._id.toString(),
+            avatarUrl: prov.avatarUrl || provUser?.avatarUrl || null,
+            user: provUser
+              ? {
+                  id: provUser._id?.toString(),
+                  fullName: provUser.fullName,
+                  avatarUrl: provUser.avatarUrl || prov.avatarUrl || null,
+                  accountStatus: provUser.accountStatus,
+                }
+              : null,
+          },
+          customPrice: ps.fixedPrice,
+        };
+      });
 
     return successResponse(res, 'Service details retrieved', service);
   } catch (error) {

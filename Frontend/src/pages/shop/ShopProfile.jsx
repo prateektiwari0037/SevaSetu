@@ -1,8 +1,10 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { Store, User, Phone, Mail, MapPin, Clock, Tag, Image, CheckCircle2, AlertCircle, Eye } from 'lucide-react';
 import api from '../../services/api';
 
 export default function ShopProfile() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState('');
@@ -52,6 +54,7 @@ export default function ShopProfile() {
         });
       }
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchProfile });
       console.error('Failed to load shop profile:', err);
     } finally {
       setLoading(false);
@@ -83,6 +86,8 @@ export default function ShopProfile() {
       setSaving(false);
     }
   };
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   if (loading) {
     return <div className="text-center py-20 text-xs text-slate-400">Loading shop profile...</div>;
@@ -126,13 +131,13 @@ export default function ShopProfile() {
                 </label>
                 <div className="relative">
                   <Store className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
+                  <input aria-label={"Shop Name"}
                     type="text"
                     name="shopName"
                     value={formData.shopName}
                     onChange={handleChange}
                     required
-                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
               </div>
@@ -143,13 +148,13 @@ export default function ShopProfile() {
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
+                  <input aria-label={"Owner / Proprietor Name"}
                     type="text"
                     name="ownerName"
                     value={formData.ownerName}
                     onChange={handleChange}
                     required
-                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
               </div>
@@ -160,11 +165,11 @@ export default function ShopProfile() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Shop Category *
                 </label>
-                <select
+                <select aria-label={"Shop Category"}
                   name="shopCategory"
                   value={formData.shopCategory}
                   onChange={handleChange}
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 bg-white"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                 >
                   {categories.map((cat) => (
                     <option key={cat} value={cat}>
@@ -180,13 +185,13 @@ export default function ShopProfile() {
                 </label>
                 <div className="relative">
                   <Clock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
+                  <input aria-label={"Opening Hours"}
                     type="text"
                     name="openingHours"
                     value={formData.openingHours}
                     onChange={handleChange}
                     placeholder="e.g. 9:00 AM - 8:30 PM (Mon-Sat)"
-                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
               </div>
@@ -198,13 +203,13 @@ export default function ShopProfile() {
               </label>
               <div className="relative">
                 <Image className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                <input
+                <input aria-label={"Storefront Banner Image URL"}
                   type="url"
                   name="bannerUrl"
                   value={formData.bannerUrl}
                   onChange={handleChange}
                   placeholder="https://images.unsplash.com/..."
-                  className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
               </div>
             </div>
@@ -213,13 +218,13 @@ export default function ShopProfile() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Business & Hardware Description
               </label>
-              <textarea
+              <textarea aria-label={"Business & Hardware Description"}
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
                 rows={3}
                 placeholder="Describe parts and products in stock, brands carried, and warranties..."
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
             </div>
 
@@ -231,13 +236,13 @@ export default function ShopProfile() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Shop Address *
               </label>
-              <textarea
+              <textarea aria-label={"Shop Address"}
                 name="address"
                 value={formData.address}
                 onChange={handleChange}
                 rows={2}
                 required
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
             </div>
 
@@ -246,13 +251,13 @@ export default function ShopProfile() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   City / Town *
                 </label>
-                <input
+                <input aria-label={"City / Town"}
                   type="text"
                   name="city"
                   value={formData.city}
                   onChange={handleChange}
                   required
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
 
@@ -260,14 +265,14 @@ export default function ShopProfile() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Pincode *
                 </label>
-                <input
+                <input aria-label={"Pincode"}
                   type="text"
                   name="pincode"
                   value={formData.pincode}
                   onChange={handleChange}
                   required
                   pattern="[0-9]{6}"
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
               </div>
             </div>
@@ -279,13 +284,13 @@ export default function ShopProfile() {
                 </label>
                 <div className="relative">
                   <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
+                  <input aria-label={"Contact Phone Number"}
                     type="tel"
                     name="contactPhone"
                     value={formData.contactPhone}
                     onChange={handleChange}
                     required
-                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                   />
                 </div>
               </div>
@@ -296,12 +301,12 @@ export default function ShopProfile() {
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
+                  <input aria-label={"Customer Support Email"}
                     type="email"
                     name="contactEmail"
                     value={formData.contactEmail}
                     onChange={handleChange}
-                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                    className="w-full text-xs pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
               </div>
@@ -326,7 +331,7 @@ export default function ShopProfile() {
               <Eye className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
               Live Marketplace Preview
             </h3>
-            <span className="text-[10px] text-slate-400">Customer view</span>
+            <span className="text-xs text-slate-400">Customer view</span>
           </div>
 
           <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
@@ -343,7 +348,7 @@ export default function ShopProfile() {
                 </div>
               )}
               <div className="absolute top-2.5 right-2.5">
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/95 text-primary-700 shadow-xs backdrop-blur-xs">
+                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-white/95 text-primary-700 shadow-xs backdrop-blur-xs">
                   {formData.shopCategory}
                 </span>
               </div>
@@ -354,7 +359,7 @@ export default function ShopProfile() {
                 <h4 className="font-bold text-slate-900 text-sm">
                   {formData.shopName || 'Your Shop Name'}
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Proprietor: {formData.ownerName || 'Owner Name'}
                 </p>
               </div>
@@ -363,7 +368,7 @@ export default function ShopProfile() {
                 {formData.description || 'Description of hardware, spares, parts, and electrical tools...'}
               </p>
 
-              <div className="pt-2 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+              <div className="pt-2 border-t border-slate-100 space-y-1.5 text-xs text-slate-500">
                 <div className="flex items-center space-x-1.5">
                   <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span className="truncate">

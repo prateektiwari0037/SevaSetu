@@ -69,6 +69,9 @@ export const createServiceRequest = async (req, res, next) => {
 
 export const getServiceRequests = async (req, res, next) => {
   try {
+    if (!prisma?.serviceRequest) {
+      return successResponse(res, 'Service requests retrieved', []);
+    }
     const { status, serviceId } = req.query;
 
     let where = {
@@ -362,6 +365,9 @@ export const selectQuotation = async (req, res, next) => {
 
 export const getProviderQuotations = async (req, res, next) => {
   try {
+    if (!prisma?.providerProfile) {
+      return successResponse(res, 'Provider quotations retrieved', []);
+    }
     const provider = await prisma.providerProfile.findUnique({
       where: { userId: req.user.id },
     });

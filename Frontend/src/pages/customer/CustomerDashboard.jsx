@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Bell, CalendarCheck, CheckCircle2, Clock, Heart, MapPin, Search, Wrench } from 'lucide-react';
-import { Card, ErrorState, EmptyState, LinkButton, LoadingGrid, Skeleton } from '../../components/ui';
+import { AlertCircle, Bell, CalendarCheck, CheckCircle2, Clock, Heart, MapPin, Search, Star, Wrench } from 'lucide-react';
+import { Alert, Card, ErrorState, EmptyState, LinkButton, LoadingGrid, Skeleton } from '../../components/ui';
 import BookingCard from '../../components/customer/BookingCard';
 import ServiceCard from '../../components/customer/ServiceCard';
 import useAsync from '../../hooks/useAsync';
@@ -33,20 +33,20 @@ export const recommendServices = (services, limit = 3) =>
 function StatTile({ icon: Icon, label, value, tone, to }) {
   const tones = {
     amber: 'bg-amber-50 text-amber-600',
-    indigo: 'bg-indigo-50 text-indigo-600',
+    indigo: 'bg-primary-50 text-primary-600',
     green: 'bg-emerald-50 text-emerald-600',
   };
   return (
     <Link
       to={to}
-      className="block bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 hover:border-primary-300 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      className="stat-card block hover:border-primary-300 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
     >
       <div className="flex items-center gap-3">
         <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${tones[tone]}`} aria-hidden="true">
           <Icon className="w-5 h-5" />
         </span>
         <div>
-          <p className="text-2xl font-extrabold text-slate-900 leading-none">{value}</p>
+          <p className="text-3xl font-bold text-slate-900 leading-none">{value}</p>
           <p className="text-xs text-slate-500 mt-1">{label}</p>
         </div>
       </div>
@@ -75,6 +75,7 @@ export default function CustomerDashboard() {
   );
   const active = useMemo(() => filterBookings(all, 'active'), [all]);
   const completed = useMemo(() => filterBookings(all, 'completed'), [all]);
+  const awaitingRating = useMemo(() => completed.filter((b) => !b.review && (b.providerId || b.provider)), [completed]);
   const categories = useMemo(
     () => rankCategories(catalog.data.categories, catalog.data.services).slice(0, 8),
     [catalog.data]
@@ -92,12 +93,26 @@ export default function CustomerDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-br from-primary-700 to-emerald-600 rounded-3xl p-6 sm:p-8 text-white">
+      <div className="dashboard-banner rounded-3xl p-6 sm:p-8 text-white">
         <h1 className="text-2xl sm:text-3xl font-extrabold">
-          {t('welcomeBack')}, {customerName(user)} 👋
+          {t('welcomeBack')}, {customerName(user)}
         </h1>
-        <p className="text-sm text-primary-50 mt-1 max-w-xl">{t('dashboardSubtitle')}</p>
+        <p className="text-sm text-primary-100 mt-1 max-w-xl">{t('dashboardSubtitle')}</p>
       </div>
+
+      {awaitingRating.length > 0 && (
+        <Alert
+          tone="success"
+          title="Service completed — Rate your provider"
+          action={
+            <LinkButton to={`/customer/bookings/${getId(awaitingRating[0])}?rate=1`} size="sm" icon={Star}>
+              {t('leaveReview')}
+            </LinkButton>
+          }
+        >
+          {awaitingRating[0]?.service?.name || 'Your recent service'} has been completed. Share your rating to help others!
+        </Alert>
+      )}
 
       <section aria-labelledby="quick-actions-heading">
         <h2 id="quick-actions-heading" className="sr-only">
@@ -182,8 +197,8 @@ export default function CustomerDashboard() {
                     {!n.isRead && <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary-500 mr-1.5 align-middle" aria-label="Unread" />}
                     {n.title}
                   </p>
-                  <p className="text-[11px] text-slate-500 line-clamp-2">{n.message}</p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">{formatDateTime(n.createdAt)}</p>
+                  <p className="text-xs text-slate-500 line-clamp-2">{n.message}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{formatDateTime(n.createdAt)}</p>
                 </div>
               ))
             )}
@@ -212,7 +227,7 @@ export default function CustomerDashboard() {
                   className="block p-3 bg-white rounded-xl border border-slate-200 hover:border-primary-400 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 >
                   <p className="text-sm font-bold text-slate-800 truncate">{c.name}</p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     {c.serviceCount} service{c.serviceCount === 1 ? '' : 's'}
                   </p>
                 </Link>

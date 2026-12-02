@@ -13,7 +13,7 @@ export default function ServiceCard({ service, basePath = '/customer/services' }
   const providerCount = service?._count?.providerServices ?? service?.providerServices?.length;
 
   return (
-    <Card as="article" className="p-5 flex flex-col hover:shadow-lg hover:border-primary-300 transition">
+    <Card as="article" className="p-6 flex flex-col h-full hover:shadow-card hover:border-primary-300 transition">
       <div className="flex items-center justify-between gap-2 mb-2">
         <Badge tone="primary">{service?.category?.name || 'General'}</Badge>
         {warranty ? (
@@ -28,7 +28,7 @@ export default function ServiceCard({ service, basePath = '/customer/services' }
         </Link>
       </h3>
       {service?.description && (
-        <p className="text-xs text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">{service.description}</p>
+        <p className="text-sm text-slate-500 mt-2 line-clamp-2 leading-relaxed">{service.description}</p>
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-3">
         {duration ? (
@@ -44,9 +44,9 @@ export default function ServiceCard({ service, basePath = '/customer/services' }
           </span>
         )}
       </div>
-      <div className="mt-auto pt-4 flex items-end justify-between gap-2 border-t border-slate-100 mt-4">
+      <div className="mt-auto pt-5 flex flex-wrap items-end justify-between gap-4 border-t border-slate-100">
         <div>
-          <span className="block text-[10px] uppercase font-semibold text-slate-400">{t('fixedPrice')}</span>
+          <span className="block text-xs uppercase font-semibold text-slate-400">{service?.priceType === 'HOURLY' ? 'Hourly rate' : service?.priceType === 'INSPECTION' ? 'Inspection fee' : t('fixedPrice')}</span>
           <span className="text-lg font-extrabold text-slate-900">{formatCurrency(service?.basePrice)}</span>
         </div>
         <div className="flex gap-2">

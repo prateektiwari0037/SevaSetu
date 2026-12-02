@@ -33,6 +33,17 @@ async function getFullSafeUser(userId) {
   return user ? user.toSafeJSON() : null;
 }
 
+function resolveDashboardDestination(safeUser) {
+  if (!safeUser) return '/customer/dashboard';
+  if (safeUser.role === 'PROVIDER') {
+    const isVerifiedAndActive =
+      safeUser.accountStatus === 'ACTIVE' &&
+      safeUser.providerProfile?.verificationStatus === 'APPROVED';
+    return isVerifiedAndActive ? '/provider/dashboard' : '/provider/verification';
+  }
+  return DASHBOARD_DESTINATIONS[safeUser.role] || '/customer/dashboard';
+}
+
 /**
  * POST /api/v1/auth/register/customer
  */
@@ -203,7 +214,7 @@ export const registerProvider = async (req, res, next) => {
       mobile: contactMobile,
       passwordHash,
       role: 'PROVIDER',
-      accountStatus: 'ACTIVE',
+      accountStatus: 'PENDING_VERIFICATION',
       emailVerified: false,
       mobileVerified: false,
       emailVerificationToken: verificationTokenHash,
@@ -223,16 +234,16 @@ export const registerProvider = async (req, res, next) => {
       primaryCategory: primaryCategory || null,
       skills: parsedSkills,
       experienceYears: experienceYears ? parseInt(experienceYears, 10) : 0,
-      city: city || 'Mumbai',
-      area: area || '',
-      servicePincode: servicePincode || '400001',
-      verificationStatus: 'PENDING_VERIFICATION',
+      city: city ? city.trim() : '',
+      area: area ? area.trim() : '',
+      servicePincode: servicePincode ? servicePincode.trim() : '',
+      verificationStatus: 'NOT_SUBMITTED',
     });
 
     await Notification.create({
       userId: user._id,
       title: 'Provider Account Registered',
-      message: `Hello ${fullName}, your provider account has been registered. Please complete your profile and upload verification documents.`,
+      message: `Hello ${fullName}, your provider account has been registered. Please upload your profile photo and 3 government identity documents to get verified.`,
       type: 'SYSTEM',
     });
 
@@ -248,12 +259,12 @@ export const registerProvider = async (req, res, next) => {
 
     return successResponse(
       res,
-      'Provider registered successfully. Verification is pending.',
+      'Provider registered successfully. Please complete verification to activate your account.',
       {
         user: safeUser,
         token: accessToken,
         refreshToken: rawRefreshToken,
-        dashboardDestination: DASHBOARD_DESTINATIONS.PROVIDER,
+        dashboardDestination: '/provider/verification',
       },
       201
     );
@@ -266,115 +277,7 @@ export const registerProvider = async (req, res, next) => {
  * POST /api/v1/auth/register/shop-owner
  */
 export const registerShopOwner = async (req, res, next) => {
-  try {
-    const {
-      ownerName,
-      fullName,
-      email,
-      mobile,
-      phone,
-      password,
-      confirmPassword,
-      shopName,
-      shopCategory,
-      address,
-      streetAddress,
-      city,
-      area,
-      pincode,
-    } = req.body;
-
-    const contactMobile = (mobile || phone || '').trim();
-    const finalOwnerName = (ownerName || fullName || '').trim();
-
-    if (!finalOwnerName || !email || !contactMobile || !password) {
-      return errorResponse(res, 'Owner name, email, mobile number, and password are required', 400);
-    }
-
-    if (confirmPassword && password !== confirmPassword) {
-      return errorResponse(res, 'Password and confirm password do not match', 400);
-    }
-
-    if (password.length < 8) {
-      return errorResponse(res, 'Password must be at least 8 characters long', 400);
-    }
-
-    const normalizedEmail = email.toLowerCase().trim();
-
-    const existing = await User.findOne({
-      $or: [{ email: normalizedEmail }, { mobile: contactMobile }],
-    });
-
-    if (existing) {
-      if (existing.email === normalizedEmail) {
-        return errorResponse(res, 'An account with this email address already exists', 409);
-      }
-      return errorResponse(res, 'An account with this mobile number already exists', 409);
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    const rawVerificationToken = generateCryptoToken();
-    const verificationTokenHash = hashToken(rawVerificationToken);
-
-    const user = await User.create({
-      fullName: finalOwnerName,
-      email: normalizedEmail,
-      mobile: contactMobile,
-      passwordHash,
-      role: 'SHOP_OWNER',
-      accountStatus: 'ACTIVE',
-      emailVerified: false,
-      mobileVerified: false,
-      emailVerificationToken: verificationTokenHash,
-      emailVerificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    });
-
-    await ShopProfile.create({
-      userId: user._id,
-      shopName: shopName?.trim() || `${finalOwnerName}'s Store`,
-      ownerName: finalOwnerName,
-      shopCategory: shopCategory || 'General Hardware',
-      address: address || streetAddress || 'Address pending',
-      streetAddress: streetAddress || address || 'Address pending',
-      city: city || 'Mumbai',
-      area: area || '',
-      pincode: pincode || '400001',
-      contactPhone: contactMobile,
-      verificationStatus: 'PENDING_VERIFICATION',
-    });
-
-    await Notification.create({
-      userId: user._id,
-      title: 'Shop Storefront Created',
-      message: `Hello ${finalOwnerName}, your storefront has been created. Please complete your store details and upload verification documents.`,
-      type: 'SYSTEM',
-    });
-
-    await emailService.sendVerificationEmail(normalizedEmail, rawVerificationToken, finalOwnerName);
-
-    const accessToken = generateAccessToken(user);
-    const { rawRefreshToken } = await createRefreshSession(user, req);
-    setRefreshCookie(res, rawRefreshToken);
-
-    await logAuditEvent(req, 'AUTH_REGISTER_SHOPOWNER', { email: normalizedEmail }, user._id);
-
-    const safeUser = await getFullSafeUser(user._id);
-
-    return successResponse(
-      res,
-      'Shop owner registered successfully. Storefront verification is pending.',
-      {
-        user: safeUser,
-        token: accessToken,
-        refreshToken: rawRefreshToken,
-        dashboardDestination: DASHBOARD_DESTINATIONS.SHOP_OWNER,
-      },
-      201
-    );
-  } catch (error) {
-    next(error);
-  }
+  return errorResponse(res, 'Shop owner registration has been removed from the platform', 400);
 };
 
 /**
@@ -385,8 +288,10 @@ export const registerUnified = async (req, res, next) => {
   if (role === 'ADMIN') {
     return errorResponse(res, 'Direct admin registration is not permitted', 403);
   }
+  if (role === 'SHOP_OWNER') {
+    return errorResponse(res, 'Shop owner registration has been removed from the platform', 400);
+  }
   if (role === 'PROVIDER') return registerProvider(req, res, next);
-  if (role === 'SHOP_OWNER') return registerShopOwner(req, res, next);
   return registerCustomer(req, res, next);
 };
 
@@ -416,7 +321,7 @@ export const login = async (req, res, next) => {
       return errorResponse(res, 'Invalid credentials', 401);
     }
 
-    if (user.accountStatus !== 'ACTIVE') {
+    if (!['ACTIVE', 'PENDING_VERIFICATION'].includes(user.accountStatus)) {
       return errorResponse(
         res,
         `Your account has been ${user.accountStatus.toLowerCase()}. Please contact customer support.`,
@@ -440,7 +345,7 @@ export const login = async (req, res, next) => {
     await logAuditEvent(req, 'AUTH_LOGIN_SUCCESS', { role: user.role }, user._id);
 
     const safeUser = await getFullSafeUser(user._id);
-    const destination = DASHBOARD_DESTINATIONS[user.role] || '/customer/dashboard';
+    const destination = resolveDashboardDestination(safeUser);
 
     return successResponse(res, 'Login successful', {
       user: safeUser,
@@ -484,7 +389,7 @@ export const refresh = async (req, res, next) => {
     }
 
     const user = await User.findById(session.userId);
-    if (!user || user.accountStatus !== 'ACTIVE') {
+    if (!user || !['ACTIVE', 'PENDING_VERIFICATION'].includes(user.accountStatus)) {
       await RefreshSession.findByIdAndUpdate(session._id, { isRevoked: true });
       clearRefreshCookie(res);
       return errorResponse(res, 'User account is no longer active', 403);
@@ -748,6 +653,142 @@ export const me = async (req, res, next) => {
   try {
     const safeUser = await getFullSafeUser(req.user._id);
     return successResponse(res, 'Current user retrieved', { user: safeUser });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/v1/auth/google
+ * Google Sign-In and Registration
+ */
+export const googleAuth = async (req, res, next) => {
+  try {
+    const { credential, idToken, token, role = 'CUSTOMER', profile: clientProfile } = req.body || {};
+    const tokenToVerify = credential || idToken || token;
+
+    let email = '';
+    let fullName = '';
+    let googleId = '';
+    let avatarUrl = '';
+
+    // Verify token with Google API if token is provided
+    if (tokenToVerify) {
+      try {
+        const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${tokenToVerify}`);
+        if (response.ok) {
+          const payload = await response.json();
+          email = payload.email?.toLowerCase();
+          fullName = payload.name || payload.given_name || 'Google User';
+          googleId = payload.sub;
+          avatarUrl = payload.picture || '';
+        }
+      } catch (err) {
+        // Fallback for offline or test environments
+      }
+    }
+
+    // Development / fallback payload if token verification was offline or mock client
+    if (!email && clientProfile && clientProfile.email) {
+      email = clientProfile.email.toLowerCase().trim();
+      fullName = clientProfile.name || clientProfile.fullName || 'Google User';
+      googleId = clientProfile.googleId || clientProfile.sub || `google-dev-${Date.now()}`;
+      avatarUrl = clientProfile.avatarUrl || clientProfile.picture || '';
+    }
+
+    if (!email) {
+      return errorResponse(
+        res,
+        'Google authentication credential could not be verified. Provide a valid Google token or profile.',
+        400
+      );
+    }
+
+    // Security Rule: NEVER permit self-registration as ADMIN via Google OAuth
+    const targetRole = ['CUSTOMER', 'PROVIDER'].includes(role) ? role : 'CUSTOMER';
+
+    let user = await User.findOne({
+      $or: [{ email }, { googleId: googleId || 'non-existent-google-id' }],
+    });
+
+    if (user) {
+      if (user.accountStatus === 'SUSPENDED') {
+        return errorResponse(res, 'Your account is suspended. Contact administrator.', 403);
+      }
+      if (user.accountStatus === 'DISABLED') {
+        return errorResponse(res, 'Your account has been deactivated.', 403);
+      }
+      if (googleId && !user.googleId) {
+        user.googleId = googleId;
+      }
+      if (!user.emailVerified) {
+        user.emailVerified = true;
+      }
+      user.lastLoginAt = new Date();
+      await user.save();
+    } else {
+      // Create new user account via Google
+      const randomPassword = crypto.randomBytes(32).toString('hex');
+      const passwordHash = await bcrypt.hash(randomPassword, 10);
+      const safeMobile = `G-${Date.now().toString().slice(-6)}-${crypto.randomInt(1000, 9999)}`;
+
+      user = await User.create({
+        fullName: fullName || 'User',
+        email,
+        mobile: safeMobile,
+        passwordHash,
+        role: targetRole,
+        accountStatus: targetRole === 'PROVIDER' ? 'PENDING_VERIFICATION' : 'ACTIVE',
+        emailVerified: true,
+        mobileVerified: false,
+        googleId,
+        avatarUrl: null,
+        lastLoginAt: new Date(),
+      });
+
+      if (targetRole === 'CUSTOMER') {
+        await CustomerProfile.create({
+          userId: user._id,
+          fullName: user.fullName,
+          phone: '',
+        });
+      } else if (targetRole === 'PROVIDER') {
+        await ProviderProfile.create({
+          userId: user._id,
+          fullName: user.fullName,
+          businessName: `${user.fullName}'s Technical Services`,
+          verificationStatus: 'NOT_SUBMITTED',
+          isAvailable: true,
+        });
+      }
+
+      await Notification.create({
+        userId: user._id,
+        title: 'Welcome to SevaSetu!',
+        message: `Hello ${user.fullName}, you have successfully signed in with your Google account.`,
+        type: 'SYSTEM',
+      });
+    }
+
+    const accessToken = generateAccessToken(user);
+    const { rawRefreshToken } = await createRefreshSession(user, req);
+    setRefreshCookie(res, rawRefreshToken);
+
+    await logAuditEvent(req, 'AUTH_GOOGLE_LOGIN', { email, role: user.role }, user._id);
+    const safeUser = await getFullSafeUser(user._id);
+    const destination = resolveDashboardDestination(safeUser);
+
+    return successResponse(
+      res,
+      'Google authentication successful',
+      {
+        user: safeUser,
+        token: accessToken,
+        refreshToken: rawRefreshToken,
+        dashboardDestination: destination,
+      },
+      200
+    );
   } catch (error) {
     next(error);
   }

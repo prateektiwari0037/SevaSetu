@@ -11,7 +11,10 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import api from '../services/api';
 import { LanguageProvider } from '../context/LanguageContext';
+import { ThemeProvider } from '../context/ThemeContext';
+import { PwaInstallProvider } from '../context/PwaInstallContext';
 import { AuthProvider } from '../context/AuthContext';
+import { LocationProvider } from '../context/LocationContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { ToastProvider } from '../context/ToastContext';
 import App from '../App';
@@ -40,6 +43,7 @@ export function mockApi(routes = {}) {
     'GET /auth/me': { user: customerUser },
     'GET /notifications': { notifications: [], unreadCount: 0 },
     'GET /favorites': [],
+    'GET /users/location': { currentLocation: null, permanentAddress: null },
   };
   const table = { ...defaults, ...routes };
   const match = (method, url) => {
@@ -86,16 +90,22 @@ function LocationProbe() {
 export function renderApp(route = '/customer/dashboard') {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <LanguageProvider>
-        <AuthProvider>
-          <NotificationProvider>
-            <ToastProvider>
-              <App />
-              <LocationProbe />
-            </ToastProvider>
-          </NotificationProvider>
-        </AuthProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <PwaInstallProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <LocationProvider>
+                <NotificationProvider>
+                  <ToastProvider>
+                    <App />
+                    <LocationProbe />
+                  </ToastProvider>
+                </NotificationProvider>
+              </LocationProvider>
+            </AuthProvider>
+          </LanguageProvider>
+        </PwaInstallProvider>
+      </ThemeProvider>
     </MemoryRouter>
   );
 }
@@ -104,21 +114,25 @@ export function renderApp(route = '/customer/dashboard') {
 export function renderPage(element, { route = '/', path = '/', extraRoutes = [] } = {}) {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <LanguageProvider>
-        <AuthProvider>
-          <NotificationProvider>
-            <ToastProvider>
-              <Routes>
-                <Route path={path} element={element} />
-                {extraRoutes.map(([p, el]) => (
-                  <Route key={p} path={p} element={el} />
-                ))}
-              </Routes>
-              <LocationProbe />
-            </ToastProvider>
-          </NotificationProvider>
-        </AuthProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <PwaInstallProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <NotificationProvider>
+                <ToastProvider>
+                  <Routes>
+                    <Route path={path} element={element} />
+                    {extraRoutes.map(([p, el]) => (
+                      <Route key={p} path={p} element={el} />
+                    ))}
+                  </Routes>
+                  <LocationProbe />
+                </ToastProvider>
+              </NotificationProvider>
+            </AuthProvider>
+          </LanguageProvider>
+        </PwaInstallProvider>
+      </ThemeProvider>
     </MemoryRouter>
   );
 }

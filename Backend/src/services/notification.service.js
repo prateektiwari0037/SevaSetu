@@ -1,4 +1,4 @@
-import { Notification } from '../models/index.js';
+import { Notification, CustomerProfile, ProviderProfile } from '../models/index.js';
 import emailService from './email.service.js';
 
 export class NotificationService {
@@ -55,8 +55,17 @@ export class NotificationService {
   static async notifyBookingEvent(event, booking, metadata = {}) {
     if (!booking) return;
 
-    const customerUserId = booking.customerId?.userId || booking.customerId;
-    const providerUserId = booking.providerId?.userId || booking.providerId;
+    let customerUserId = booking.customerId?.userId?._id || booking.customerId?.userId || null;
+    if (!customerUserId && booking.customerId) {
+      const cp = await CustomerProfile.findById(booking.customerId).select('userId').lean().catch(() => null);
+      customerUserId = cp?.userId || null;
+    }
+
+    let providerUserId = booking.providerId?.userId?._id || booking.providerId?.userId || null;
+    if (!providerUserId && booking.providerId) {
+      const pp = await ProviderProfile.findById(booking.providerId).select('userId').lean().catch(() => null);
+      providerUserId = pp?.userId || null;
+    }
 
     switch (event) {
       case 'BOOKING_CREATED':
@@ -73,10 +82,16 @@ export class NotificationService {
 
       case 'BOOKING_ACCEPTED':
         if (customerUserId) {
+          const providerLabel =
+            metadata.providerName ||
+            booking.providerId?.businessName ||
+            booking.providerId?.fullName ||
+            'Your service provider';
+          const serviceLabel = metadata.serviceName || booking.serviceSnapshot?.name || 'service';
           await this.sendNotification({
             userId: customerUserId,
-            title: 'Booking Accepted',
-            message: `Your booking #${booking.bookingNumber} has been accepted by the service provider.`,
+            title: 'Booking Request Accepted',
+            message: `${providerLabel} accepted your ${serviceLabel} booking (#${booking.bookingNumber}) for ${booking.timeSlot}. Contact details are now unlocked.`,
             type: 'BOOKING',
             link: `/customer/bookings/${booking._id}`,
           });
@@ -109,12 +124,18 @@ export class NotificationService {
 
       case 'SERVICE_COMPLETED':
         if (customerUserId) {
+          const providerLabel =
+            metadata.providerName ||
+            booking.providerId?.businessName ||
+            booking.providerId?.fullName ||
+            'Your service provider';
+          const serviceLabel = metadata.serviceName || booking.serviceSnapshot?.name || 'service';
           await this.sendNotification({
             userId: customerUserId,
-            title: 'Service Completed',
-            message: `Booking #${booking.bookingNumber} has been marked completed. Please leave a review!`,
+            title: 'Service Completed — Rate Your Experience',
+            message: `${providerLabel} completed your ${serviceLabel} booking (#${booking.bookingNumber}). Please share your rating!`,
             type: 'BOOKING',
-            link: `/customer/bookings/${booking._id}`,
+            link: `/customer/bookings/${booking._id}?rate=1`,
           });
         }
         break;
@@ -172,6 +193,18 @@ export class NotificationService {
             message: `Customer disputed payment for booking #${booking.bookingNumber}. Note: ${metadata.reason || 'Discrepancy noted'}`,
             type: 'PAYMENT',
             link: `/provider/bookings/${booking._id}`,
+          });
+        }
+        break;
+
+      case 'PAYMENT_RECEIVED':
+        if (customerUserId) {
+          await this.sendNotification({
+            userId: customerUserId,
+            title: 'Payment Received',
+            message: `Payment of ₹${booking.totalAmount} via ${metadata.methodLabel || booking.paymentMethod} for booking #${booking.bookingNumber} has been received.`,
+            type: 'PAYMENT',
+            link: `/customer/bookings/${booking._id}`,
           });
         }
         break;

@@ -13,6 +13,8 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
   useEffect(() => {
     if (!open) return undefined;
     previouslyFocused.current = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const panel = panelRef.current;
     const focusable = panel?.querySelector(
       'input, select, textarea, button:not([data-modal-close]), [href], [tabindex]:not([tabindex="-1"])'
@@ -39,6 +41,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
     };
     document.addEventListener('keydown', onKey);
     return () => {
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', onKey);
       previouslyFocused.current?.focus?.();
     };
@@ -56,8 +59,9 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`relative w-full ${width} bg-white rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[90vh] flex flex-col focus:outline-none`}
+        className={`relative animate-[page-enter_250ms_ease-out] w-full ${width} bg-white rounded-t-3xl sm:rounded-2xl shadow-xl max-h-[90vh] flex flex-col focus:outline-none pb-[env(safe-area-inset-bottom)] sm:pb-0`}
       >
+        <div className="sm:hidden w-10 h-1 rounded-full bg-slate-300 mx-auto mt-2.5 shrink-0" aria-hidden="true" />
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <h2 id={titleId} className="text-base font-bold text-slate-900">
             {title}
@@ -66,7 +70,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
             type="button"
             data-modal-close
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
             aria-label="Close dialog"
           >
             <X className="w-4 h-4" aria-hidden="true" />

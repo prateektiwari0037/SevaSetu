@@ -9,6 +9,29 @@ import {
 import { successResponse, errorResponse } from '../../utils/apiResponse.js';
 import { logAuditEvent } from '../../utils/auditLogger.js';
 
+function serializeComplaint(doc) {
+  if (!doc) return null;
+  const obj = typeof doc.toObject === 'function' ? doc.toObject({ virtuals: true }) : { ...doc };
+  const cust = obj.customer || (obj.customerId && typeof obj.customerId === 'object' ? obj.customerId : null);
+  return {
+    ...obj,
+    id: obj._id?.toString() || obj.id,
+    subject: obj.subject || obj.title || '',
+    customer: cust
+      ? {
+          ...cust,
+          id: cust._id?.toString() || cust.id,
+          fullName: cust.fullName || cust.userId?.fullName || 'Customer',
+        }
+      : null,
+    messages: (obj.messages || []).map((m, idx) => ({
+      ...m,
+      id: m._id?.toString() || m.id || `msg-${idx}`,
+      createdAt: m.createdAt || m.timestamp || obj.createdAt,
+    })),
+  };
+}
+
 /**
  * POST /api/v1/complaints
  * Customer creates a new complaint ticket
@@ -132,8 +155,9 @@ export const getComplaints = async (req, res, next) => {
       .populate('assignedAdminId', 'fullName email');
 
     const total = await Complaint.countDocuments(query);
+    const formatted = complaints.map(serializeComplaint);
 
-    return successResponse(res, 'Complaints retrieved successfully', complaints, 200, {
+    return successResponse(res, 'Complaints retrieved successfully', formatted, 200, {
       total,
       page: parseInt(page),
       limit: parseInt(limit),
@@ -189,7 +213,7 @@ export const getComplaintById = async (req, res, next) => {
       }
     }
 
-    return successResponse(res, 'Complaint details retrieved', complaint);
+    return successResponse(res, 'Complaint details retrieved', serializeComplaint(complaint));
   } catch (error) {
     next(error);
   }

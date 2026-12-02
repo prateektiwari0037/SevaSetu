@@ -21,6 +21,16 @@ const asList = (res) => {
   if (Array.isArray(d)) return d;
   if (Array.isArray(d?.items)) return d.items;
   if (Array.isArray(d?.results)) return d.results;
+  if (Array.isArray(d?.bookings)) return d.bookings;
+  if (Array.isArray(d?.providers)) return d.providers;
+  if (Array.isArray(d?.reviews)) return d.reviews;
+  if (Array.isArray(d?.services)) return d.services;
+  if (Array.isArray(d?.categories)) return d.categories;
+  if (Array.isArray(d?.complaints)) return d.complaints;
+  if (Array.isArray(d?.addresses)) return d.addresses;
+  if (Array.isArray(d?.favorites)) return d.favorites;
+  if (Array.isArray(d?.subscriptions)) return d.subscriptions;
+  if (Array.isArray(d?.plans)) return d.plans;
   return [];
 };
 
@@ -42,7 +52,15 @@ export const catalogApi = {
 // ---------- Providers ----------
 export const providerApi = {
   list: async (params) => asList(await api.get('/providers/nearby', { params: clean(params) })),
-  get: async (id) => payload(await api.get(`/providers/${encodeURIComponent(id)}`)),
+  search: async (params) => {
+    const res = await api.get('/providers/search', { params: clean(params) });
+    return {
+      providers: asList(res),
+      meta: res?.meta || {},
+      message: res?.message || '',
+    };
+  },
+  get: async (id, params) => payload(await api.get(`/providers/${encodeURIComponent(id)}`, { params: clean(params) })),
   reviews: async (id) => asList(await api.get(`/reviews/provider/${encodeURIComponent(id)}`)),
   /**
    * Expected contract (NOT implemented by backend yet):
@@ -80,11 +98,22 @@ export const favoritesApi = {
   remove: async (providerId) => payload(await api.delete(`/favorites/${encodeURIComponent(providerId)}`)),
 };
 
-// ---------- Reviews ----------
+// ---------- Reviews (Two-way rating system) ----------
 export const reviewApi = {
-  submit: async ({ bookingId, rating, comment }) =>
-    payload(await api.post('/reviews', { bookingId, rating, comment })),
+  submit: async ({ bookingId, rating, comment, criteriaRatings }) =>
+    payload(
+      await api.post('/reviews', {
+        bookingId,
+        rating,
+        comment,
+        ...(criteriaRatings ? { criteriaRatings } : {}),
+      })
+    ),
+  update: async (id, body) => payload(await api.put(`/reviews/${encodeURIComponent(id)}`, body)),
   mine: async () => asList(await api.get('/reviews/my-reviews')),
+  byBooking: async (bookingId) => payload(await api.get(`/reviews/booking/${encodeURIComponent(bookingId)}`)),
+  forProvider: async (providerId) => api.get(`/reviews/provider/${encodeURIComponent(providerId)}`),
+  forCustomer: async (customerId) => api.get(`/reviews/customer/${encodeURIComponent(customerId)}`),
 };
 
 // ---------- Addresses ----------

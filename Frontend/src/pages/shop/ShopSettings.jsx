@@ -1,9 +1,11 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { Lock, CheckCircle2, AlertCircle, Globe, Store, Shield, Power } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import api from '../../services/api';
 
 export default function ShopSettings() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const { lang, changeLanguage } = useLanguage();
 
   const [shop, setShop] = useState(null);
@@ -28,6 +30,7 @@ export default function ShopSettings() {
           setIsActive(res.data.isActive ?? true);
         }
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchShop });
         console.error('Failed to load shop settings:', err);
       }
     };
@@ -80,6 +83,8 @@ export default function ShopSettings() {
     }
   };
 
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+
   return (
     <div className="max-w-2xl mx-auto space-y-8">
       <div>
@@ -110,7 +115,7 @@ export default function ShopSettings() {
               <p className="text-xs font-bold text-slate-800">
                 {isActive ? 'Store is Open & Receiving Inquiries' : 'Store is Temporarily Closed'}
               </p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-xs text-slate-400">
                 {isActive ? 'Visible to nearby customers searching for spare parts' : 'Hidden from customer search results'}
               </p>
             </div>
@@ -186,12 +191,12 @@ export default function ShopSettings() {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Current Password
             </label>
-            <input
+            <input aria-label={"Current Password"}
               type="password"
               value={oldPassword}
               onChange={(e) => setOldPassword(e.target.value)}
               required
-              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
           </div>
 
@@ -199,13 +204,13 @@ export default function ShopSettings() {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               New Password
             </label>
-            <input
+            <input aria-label={"New Password"}
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
           </div>
 
@@ -213,13 +218,13 @@ export default function ShopSettings() {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Confirm New Password
             </label>
-            <input
+            <input aria-label={"Confirm New Password"}
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
           </div>
 

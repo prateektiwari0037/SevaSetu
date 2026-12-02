@@ -102,22 +102,6 @@ export const updateProfile = async (req, res, next) => {
         },
         { upsert: true, new: true }
       );
-    } else if (user.role === 'SHOP_OWNER') {
-      await ShopProfile.findOneAndUpdate(
-        { userId: user._id },
-        {
-          ...(shopName && { shopName }),
-          ...(fullName && { ownerName: fullName }),
-          ...(shopCategory && { shopCategory }),
-          ...(address && { address }),
-          ...(streetAddress && { streetAddress }),
-          ...(pincode && { pincode }),
-          ...(city && { city }),
-          ...(area && { area }),
-          ...(avatarUrl && { bannerUrl: avatarUrl }),
-        },
-        { upsert: true, new: true }
-      );
     }
 
     await logAuditEvent(req, 'PROFILE_UPDATED', {}, user._id);
@@ -282,6 +266,186 @@ export const deleteAccount = async (req, res, next) => {
     await User.findByIdAndUpdate(req.user._id, { accountStatus: 'DISABLED' });
     await logAuditEvent(req, 'ACCOUNT_DISABLED', {}, req.user._id);
     return successResponse(res, 'Account has been disabled');
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/v1/users/location
+ * Retrieves the current synchronized location and separate permanent address
+ */
+export const getCurrentLocation = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    let currentLocation = null;
+    let permanentAddress = null;
+
+    if (req.user.role === 'PROVIDER') {
+      const provider = await ProviderProfile.findOne({ userId });
+      if (provider) {
+        currentLocation = provider.currentLocation || null;
+        permanentAddress = provider.permanentAddress || null;
+      }
+    } else {
+      const customer = await CustomerProfile.findOne({ userId });
+      if (customer) {
+        currentLocation = customer.currentLocation || null;
+        permanentAddress = customer.permanentAddress || null;
+      }
+    }
+
+    return successResponse(res, 'Location retrieved successfully', {
+      currentLocation,
+      permanentAddress,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PUT /api/v1/users/location
+ * Updates live or manual currentLocation in the database without touching permanentAddress
+ */
+export const updateCurrentLocation = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const {
+      latitude,
+      longitude,
+      accuracy,
+      address,
+      locality,
+      city,
+      state,
+      pincode,
+      source = 'LIVE_GPS',
+    } = req.body;
+
+    const lat = latitude !== undefined && latitude !== null ? parseFloat(latitude) : null;
+    const lng = longitude !== undefined && longitude !== null ? parseFloat(longitude) : null;
+    const acc = accuracy !== undefined && accuracy !== null ? parseFloat(accuracy) : null;
+
+    const locPayload = {
+      latitude: !isNaN(lat) ? lat : null,
+      longitude: !isNaN(lng) ? lng : null,
+      accuracy: !isNaN(acc) ? acc : null,
+      address: (address || '').trim(),
+      locality: (locality || '').trim(),
+      city: (city || '').trim(),
+      state: (state || '').trim(),
+      pincode: (pincode || '').trim(),
+      source: source === 'MANUAL_ENTRY' ? 'MANUAL_ENTRY' : 'LIVE_GPS',
+      updatedAt: new Date(),
+    };
+
+    let updatedLocation = null;
+
+    if (req.user.role === 'PROVIDER') {
+      const updateData = { currentLocation: locPayload };
+      if (locPayload.city) updateData.city = locPayload.city;
+      if (locPayload.pincode) updateData.servicePincode = locPayload.pincode;
+
+      const provider = await ProviderProfile.findOneAndUpdate(
+        { userId },
+        { $set: updateData },
+        { new: true, upsert: true }
+      );
+      updatedLocation = provider.currentLocation;
+    } else {
+      const customer = await CustomerProfile.findOneAndUpdate(
+        { userId },
+        { $set: { currentLocation: locPayload } },
+        { new: true, upsert: true }
+      );
+      updatedLocation = customer.currentLocation;
+    }
+
+    await logAuditEvent(req, 'LOCATION_SYNCHRONIZED', {
+      latitude: locPayload.latitude,
+      longitude: locPayload.longitude,
+      source: locPayload.source,
+    }, userId);
+
+    return successResponse(res, 'Location synchronized and persisted successfully', {
+      currentLocation: updatedLocation,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/v1/users/permanent-address
+ * Retrieves user's permanent address
+ */
+export const getPermanentAddress = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    let permanentAddress = null;
+
+    if (req.user.role === 'PROVIDER') {
+      const provider = await ProviderProfile.findOne({ userId });
+      permanentAddress = provider?.permanentAddress || null;
+    } else {
+      const customer = await CustomerProfile.findOne({ userId });
+      permanentAddress = customer?.permanentAddress || null;
+    }
+
+    return successResponse(res, 'Permanent address retrieved', { permanentAddress });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PUT /api/v1/users/permanent-address
+ * Updates user's permanent address independently without modifying live currentLocation
+ */
+export const updatePermanentAddress = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const { addressLine, locality, city, state, pincode, landmark } = req.body;
+
+    if (!addressLine || !city || !pincode) {
+      return errorResponse(res, 'Address line, city, and PIN code are required for permanent address', 400);
+    }
+
+    const permPayload = {
+      addressLine: addressLine.trim(),
+      locality: (locality || '').trim(),
+      city: city.trim(),
+      state: (state || '').trim(),
+      pincode: pincode.trim(),
+      landmark: (landmark || '').trim(),
+      isSet: true,
+      updatedAt: new Date(),
+    };
+
+    let updatedAddress = null;
+
+    if (req.user.role === 'PROVIDER') {
+      const provider = await ProviderProfile.findOneAndUpdate(
+        { userId },
+        { $set: { permanentAddress: permPayload } },
+        { new: true, upsert: true }
+      );
+      updatedAddress = provider.permanentAddress;
+    } else {
+      const customer = await CustomerProfile.findOneAndUpdate(
+        { userId },
+        { $set: { permanentAddress: permPayload } },
+        { new: true, upsert: true }
+      );
+      updatedAddress = customer.permanentAddress;
+    }
+
+    await logAuditEvent(req, 'PERMANENT_ADDRESS_UPDATED', { city: permPayload.city, pincode: permPayload.pincode }, userId);
+
+    return successResponse(res, 'Permanent address saved successfully', {
+      permanentAddress: updatedAddress,
+    });
   } catch (error) {
     next(error);
   }

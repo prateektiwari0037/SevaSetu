@@ -8,6 +8,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
 import { profileApi } from '../../services/customerApi';
 import { customerName } from '../../utils/customer';
+import { useLocationContext } from '../../context/LocationContext';
 
 const PHONE_RE = /^(\+91[-\s]?)?[6-9]\d{9}$/;
 
@@ -35,12 +36,57 @@ export default function CustomerProfile() {
   const { t } = useLanguage();
   const toast = useToast();
   const { user, updateUser } = useAuth();
+  const { permanentAddress, updatePermanentAddress } = useLocationContext();
+
   const profile = useAsync(() => profileApi.get(), []);
   const [values, setValues] = useState(() => fromUser(user));
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [saving, setSaving] = useState(false);
   const [avatarBroken, setAvatarBroken] = useState(false);
+
+  // Separate Permanent Address state
+  const [permForm, setPermForm] = useState({
+    addressLine: '',
+    locality: '',
+    city: '',
+    state: '',
+    pincode: '',
+    landmark: '',
+  });
+  const [permSaving, setPermSaving] = useState(false);
+  const [permSavedMsg, setPermSavedMsg] = useState('');
+
+  useEffect(() => {
+    if (permanentAddress) {
+      setPermForm({
+        addressLine: permanentAddress.addressLine || '',
+        locality: permanentAddress.locality || '',
+        city: permanentAddress.city || '',
+        state: permanentAddress.state || '',
+        pincode: permanentAddress.pincode || '',
+        landmark: permanentAddress.landmark || '',
+      });
+    }
+  }, [permanentAddress]);
+
+  const handleSavePermanentAddress = async (e) => {
+    e.preventDefault();
+    if (!permForm.addressLine || !permForm.city || !permForm.pincode) {
+      toast.error('Address line, city, and PIN code are required');
+      return;
+    }
+    setPermSaving(true);
+    setPermSavedMsg('');
+    const res = await updatePermanentAddress(permForm);
+    setPermSaving(false);
+    if (res.success) {
+      toast.success('Permanent address saved successfully');
+      setPermSavedMsg('Permanent address saved');
+    } else {
+      toast.error(res.error || 'Failed to save permanent address');
+    }
+  };
 
   useEffect(() => {
     if (profile.data) setValues(fromUser(profile.data));
@@ -165,6 +211,100 @@ export default function CustomerProfile() {
           </form>
         </Card>
       )}
+
+      {/* Permanent Address Management (Maintained Separately from Live GPS) */}
+      <Card className="p-5 sm:p-6 space-y-4">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-primary-600" />
+              Permanent Residence Address
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Your official permanent address. This is stored securely and is{' '}
+              <strong className="text-slate-700">never automatically overwritten</strong> by live GPS detection.
+            </p>
+          </div>
+          {permanentAddress?.isSet && (
+            <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-bold">
+              Verified on File
+            </span>
+          )}
+        </div>
+
+        {permSavedMsg && <Alert tone="success">{permSavedMsg}</Alert>}
+
+        <form onSubmit={handleSavePermanentAddress} className="space-y-3 text-xs">
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">
+              Permanent House / Flat / Street Address *
+            </label>
+            <input aria-label={"Permanent House / Flat / Street Address"}
+              type="text"
+              required
+              value={permForm.addressLine}
+              onChange={(e) => setPermForm({ ...permForm, addressLine: e.target.value })}
+              placeholder="e.g. 102, Shanti Niketan, MG Road"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Locality / Landmark</label>
+              <input aria-label={"Locality / Landmark"}
+                type="text"
+                value={permForm.locality}
+                onChange={(e) => setPermForm({ ...permForm, locality: e.target.value })}
+                placeholder="e.g. Near Metro Station"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">City *</label>
+              <input aria-label={"City"}
+                type="text"
+                required
+                value={permForm.city}
+                onChange={(e) => setPermForm({ ...permForm, city: e.target.value })}
+                placeholder="e.g. Mumbai"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">State</label>
+              <input aria-label={"State"}
+                type="text"
+                value={permForm.state}
+                onChange={(e) => setPermForm({ ...permForm, state: e.target.value })}
+                placeholder="e.g. Maharashtra"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">PIN Code *</label>
+              <input aria-label={"PIN Code"}
+                type="text"
+                required
+                maxLength={6}
+                value={permForm.pincode}
+                onChange={(e) => setPermForm({ ...permForm, pincode: e.target.value })}
+                placeholder="e.g. 400050"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button type="submit" loading={permSaving}>
+              Update Permanent Address
+            </Button>
+          </div>
+        </form>
+      </Card>
     </div>
   );
 }

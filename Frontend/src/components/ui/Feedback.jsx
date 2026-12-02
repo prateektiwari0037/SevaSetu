@@ -13,13 +13,13 @@ export function Alert({ tone = 'info', title, children, className = '', action }
   const t = ALERT_TONES[tone] || ALERT_TONES.info;
   const Icon = t.icon;
   return (
-    <div role={t.role} className={`flex items-start gap-2.5 p-3 border rounded-xl text-sm ${t.cls} ${className}`}>
+    <div role={t.role} className={`grid grid-cols-[1rem_minmax(0,1fr)] sm:grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-3 p-4 border rounded-xl text-sm ${t.cls} ${className}`}>
       <Icon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
       <div className="flex-1 min-w-0">
         {title && <p className="font-semibold">{title}</p>}
         {children && <div className={title ? 'mt-0.5 text-[13px]' : ''}>{children}</div>}
       </div>
-      {action}
+      {action && <div className="col-start-2 sm:col-start-auto">{action}</div>}
     </div>
   );
 }
@@ -45,13 +45,20 @@ export function ErrorState({ error, onRetry, title = 'Something went wrong' }) {
 
 export function EmptyState({ icon: Icon = Inbox, title, description, action, className = '' }) {
   return (
-    <div className={`text-center py-12 px-4 bg-white rounded-2xl border border-dashed border-slate-300 ${className}`}>
-      <Icon className="w-10 h-10 text-slate-300 mx-auto mb-3" aria-hidden="true" />
-      <p className="text-sm font-semibold text-slate-800">{title}</p>
-      {description && <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">{description}</p>}
+    <div className={`text-center py-14 px-6 bg-white rounded-card border border-slate-200 ${className}`}>
+      <Icon className="w-12 h-12 p-2.5 rounded-2xl bg-primary-50 text-primary-600 mx-auto mb-4" aria-hidden="true" />
+      <p className="text-base font-semibold text-slate-800">{title}</p>
+      {description && <p className="text-sm text-slate-500 mt-2 max-w-md mx-auto">{description}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );
+}
+
+export function PageLoadError({ error, onRetry }) {
+  return <section className="max-w-3xl mx-auto space-y-6 py-8">
+    <h1 className="text-2xl font-bold text-slate-900">We couldn’t load this page</h1>
+    <ErrorState title="Your information is temporarily unavailable" error={error} onRetry={onRetry} />
+  </section>;
 }
 
 export function Skeleton({ className = '' }) {

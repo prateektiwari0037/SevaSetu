@@ -7,6 +7,10 @@ import {
   addAddress,
   updateAddress,
   deleteAddress,
+  getCurrentLocation,
+  updateCurrentLocation,
+  getPermanentAddress,
+  updatePermanentAddress,
 } from './users.controller.js';
 import { authenticate } from '../../middleware/auth.js';
 
@@ -20,6 +24,16 @@ router.patch('/me', updateProfile);
 router.get('/profile', getProfile);
 router.patch('/profile', updateProfile);
 router.delete('/account', deleteAccount);
+
+// Location endpoints (current detected location vs separate permanent address)
+router.get('/location', getCurrentLocation);
+router.put('/location', updateCurrentLocation);
+router.patch('/location', updateCurrentLocation);
+router.post('/location', updateCurrentLocation);
+
+router.get('/permanent-address', getPermanentAddress);
+router.put('/permanent-address', updatePermanentAddress);
+router.patch('/permanent-address', updatePermanentAddress);
 
 // Address endpoints
 router.get('/me/addresses', getAddresses);

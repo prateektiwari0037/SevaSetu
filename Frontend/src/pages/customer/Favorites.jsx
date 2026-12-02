@@ -25,13 +25,18 @@ export default function Favorites() {
           icon={Heart}
           title={t('noFavorites')}
           description="Tap the heart on any provider to save them here."
-          action={<LinkButton to="/customer/providers">{t('providersTitle')}</LinkButton>}
+          action={<LinkButton to="/customer/services">{t('servicesTitle')}</LinkButton>}
         />
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {items.map(({ providerId, provider }) => (
-            <li key={providerId}>
+            <li key={providerId} className="space-y-1.5">
               <ProviderCard provider={{ id: providerId, ...provider }} />
+              {provider?.isEligibleForBooking === false && (
+                <p className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-1.5">
+                  Bookings disabled until this provider becomes active & verified.
+                </p>
+              )}
             </li>
           ))}
         </ul>

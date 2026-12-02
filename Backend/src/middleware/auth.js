@@ -46,7 +46,7 @@ export const authenticate = async (req, res, next) => {
       return errorResponse(res, 'User no longer exists', 401);
     }
 
-    if (user.accountStatus !== 'ACTIVE') {
+    if (!['ACTIVE', 'PENDING_VERIFICATION'].includes(user.accountStatus)) {
       return errorResponse(
         res,
         `Account is ${user.accountStatus.toLowerCase()}. Access denied.`,
@@ -132,7 +132,22 @@ export const requireActiveAccount = (req, res, next) => {
 };
 
 /**
- * Enforces that provider is approved by platform admin
+ * Enforces that user is an authenticated PROVIDER not suspended or disabled.
+ * Verification-desk routes allow PENDING_VERIFICATION / NOT_SUBMITTED / REJECTED.
+ */
+export const requireAuthenticatedProvider = (req, res, next) => {
+  if (!req.user) return errorResponse(res, 'Authentication required', 401);
+  if (req.user.role !== 'PROVIDER') {
+    return errorResponse(res, 'Provider role required', 403);
+  }
+  if (['SUSPENDED', 'DISABLED'].includes(req.user.accountStatus)) {
+    return errorResponse(res, `Account is ${req.user.accountStatus.toLowerCase()}. Access denied.`, 403);
+  }
+  next();
+};
+
+/**
+ * Authoritatively checks that provider account is ACTIVE and verificationStatus is APPROVED.
  */
 export const requireVerifiedProvider = async (req, res, next) => {
   if (!req.user) return errorResponse(res, 'Authentication required', 401);
@@ -141,14 +156,21 @@ export const requireVerifiedProvider = async (req, res, next) => {
     return errorResponse(res, 'Provider role required', 403);
   }
 
-  const provider =
-    req.user.providerProfile ||
-    (await ProviderProfile.findOne({ userId: req.user._id }));
+  if (req.user.accountStatus !== 'ACTIVE') {
+    return errorResponse(
+      res,
+      'Your provider account is pending admin verification or restricted. Complete verification first.',
+      403
+    );
+  }
+
+  // Always read authoritative provider state from DB
+  const provider = await ProviderProfile.findOne({ userId: req.user._id });
 
   if (!provider || provider.verificationStatus !== 'APPROVED') {
     return errorResponse(
       res,
-      'Provider account verification is pending or rejected. Contact admin for verification.',
+      'Provider account verification is not approved yet. Access restricted to Verification Desk.',
       403
     );
   }
@@ -156,6 +178,8 @@ export const requireVerifiedProvider = async (req, res, next) => {
   req.providerProfile = provider;
   next();
 };
+
+export const requireActiveVerifiedProvider = requireVerifiedProvider;
 
 /**
  * Enforces that shop owner is approved by platform admin

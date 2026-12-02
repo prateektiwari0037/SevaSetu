@@ -171,18 +171,18 @@ describe('SevaSetu Auth & User Migration Tests', () => {
 
       assert.equal(res.status, 201);
       assert.equal(res.data.data.user.role, 'PROVIDER');
-      assert.equal(res.data.data.dashboardDestination, '/provider/dashboard');
+      assert.equal(res.data.data.dashboardDestination, '/provider/verification');
 
       const profile = await ProviderProfile.findOne({ userId: res.data.data.user.id });
       assert.ok(profile);
-      assert.equal(profile.verificationStatus, 'PENDING_VERIFICATION');
+      assert.equal(profile.verificationStatus, 'NOT_SUBMITTED');
       assert.equal(profile.businessName, 'Quick Wire Solutions');
     });
   });
 
-  // 3. Shop Owner Registration
+  // 3. Shop Owner Registration Removed
   describe('Shop Owner Registration', () => {
-    it('should register a shop owner with storefront record', async () => {
+    it('should reject shop owner registration as feature has been discontinued', async () => {
       const res = await request('/api/v1/auth/register/shop-owner', {
         method: 'POST',
         body: {
@@ -190,23 +190,11 @@ describe('SevaSetu Auth & User Migration Tests', () => {
           email: 'shop1@test.com',
           mobile: '+919811100004',
           password: 'Password@123',
-          shopName: 'Metro Hardware & Electricals',
-          shopCategory: 'Hardware',
-          streetAddress: 'Shop 4, Station Road',
-          city: 'Mumbai',
-          area: 'Bandra',
-          pincode: '400050',
         },
       });
 
-      assert.equal(res.status, 201);
-      assert.equal(res.data.data.user.role, 'SHOP_OWNER');
-      assert.equal(res.data.data.dashboardDestination, '/shop/dashboard');
-
-      const shop = await ShopProfile.findOne({ userId: res.data.data.user.id });
-      assert.ok(shop);
-      assert.equal(shop.shopName, 'Metro Hardware & Electricals');
-      assert.equal(shop.verificationStatus, 'PENDING_VERIFICATION');
+      assert.equal(res.status, 400);
+      assert.equal(res.data.success, false);
     });
   });
 

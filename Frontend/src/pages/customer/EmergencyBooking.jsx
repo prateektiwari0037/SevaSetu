@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
@@ -13,6 +14,7 @@ import {
 import api from '../../services/api';
 
 export default function EmergencyBooking() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const navigate = useNavigate();
 
   const [categories, setCategories] = useState([]);
@@ -23,7 +25,7 @@ export default function EmergencyBooking() {
   const [problemDescription, setProblemDescription] = useState('');
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [customAddress, setCustomAddress] = useState('');
-  const [customPincode, setCustomPincode] = useState('400001');
+  const [customPincode, setCustomPincode] = useState(() => localStorage.getItem('sevasetu_pincode') || '');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -45,6 +47,7 @@ export default function EmergencyBooking() {
           setSelectedAddressId(defaultAddr.id);
         }
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchData });
         console.error('Failed to load emergency data:', err);
       }
     };
@@ -102,14 +105,16 @@ export default function EmergencyBooking() {
     }
   };
 
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+
   return (
     <div className="max-w-3xl mx-auto space-y-8">
       {/* Emergency Header */}
-      <div className="bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 rounded-3xl p-8 text-white shadow-xl text-center space-y-3 relative overflow-hidden">
+      <div className="dashboard-banner rounded-3xl p-6 sm:p-8 text-white text-center space-y-3">
         <div className="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center mx-auto">
-          <AlertTriangle className="w-8 h-8 text-white animate-bounce" />
+          <AlertTriangle className="w-8 h-8 text-white" />
         </div>
-        <h1 className="text-3xl font-extrabold tracking-tight">🚨 Priority Emergency SOS Dispatch</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">Priority Emergency SOS Dispatch</h1>
         <p className="text-red-100 text-xs sm:text-sm max-w-lg mx-auto leading-relaxed">
           Immediate priority broadcast sent to all verified nearby electricians, plumbers, and emergency technicians.
         </p>
@@ -126,7 +131,7 @@ export default function EmergencyBooking() {
       <form onSubmit={handleEmergencySubmit} className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6 text-xs">
         <div>
           <label className="block font-bold text-slate-900 mb-2">1. Emergency Service Category *</label>
-          <select
+          <select aria-label={"1. Emergency Service Category"}
             required
             value={selectedServiceId}
             onChange={(e) => setSelectedServiceId(e.target.value)}
@@ -135,7 +140,7 @@ export default function EmergencyBooking() {
             <option value="">-- Select Urgent Category --</option>
             {services.map((s) => (
               <option key={s.id} value={s.id}>
-                🚨 {s.category?.name} → {s.name}
+                {s.category?.name} — {s.name}
               </option>
             ))}
           </select>
@@ -145,7 +150,7 @@ export default function EmergencyBooking() {
           <label className="block font-bold text-slate-900 mb-1">
             2. Describe the Immediate Hazard / Problem *
           </label>
-          <textarea
+          <textarea aria-label={"2. Describe the Immediate Hazard / Problem"}
             rows={3}
             required
             value={problemDescription}
@@ -177,7 +182,7 @@ export default function EmergencyBooking() {
                   />
                   <div>
                     <span className="font-bold text-slate-800 block">{addr.label}</span>
-                    <p className="text-[11px] text-slate-600 mt-0.5">
+                    <p className="text-xs text-slate-600 mt-0.5">
                       {addr.streetAddress}, {addr.city} ({addr.pincode})
                     </p>
                   </div>
@@ -186,7 +191,7 @@ export default function EmergencyBooking() {
             </div>
           ) : (
             <div className="space-y-2">
-              <input
+              <input aria-label={"3. Emergency Address"}
                 type="text"
                 required
                 value={customAddress}
@@ -194,7 +199,7 @@ export default function EmergencyBooking() {
                 placeholder="Full Street Address for Emergency Team"
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"
               />
-              <input
+              <input aria-label={"3. Emergency Address"}
                 type="text"
                 required
                 maxLength={6}
@@ -219,7 +224,7 @@ export default function EmergencyBooking() {
           disabled={submitting}
           className="w-full py-3.5 bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-red-600/30 transition flex items-center justify-center space-x-2 animate-pulse"
         >
-          <span>{submitting ? 'Broadcasting Urgent SOS...' : '🚨 Broadcast Immediate Emergency SOS'}</span>
+          <span>{submitting ? 'Broadcasting Urgent SOS...' : 'Broadcast Immediate Emergency SOS'}</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </form>

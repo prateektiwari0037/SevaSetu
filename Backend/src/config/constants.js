@@ -1,18 +1,21 @@
 export const ROLES = {
   CUSTOMER: 'CUSTOMER',
   PROVIDER: 'PROVIDER',
-  SHOP_OWNER: 'SHOP_OWNER',
   ADMIN: 'ADMIN',
 };
 
 export const ACCOUNT_STATUS = {
+  PENDING_VERIFICATION: 'PENDING_VERIFICATION',
   ACTIVE: 'ACTIVE',
   SUSPENDED: 'SUSPENDED',
   DISABLED: 'DISABLED',
 };
 
 export const VERIFICATION_STATUS = {
+  NOT_SUBMITTED: 'NOT_SUBMITTED',
+  DRAFT: 'DRAFT',
   PENDING_VERIFICATION: 'PENDING_VERIFICATION',
+  PENDING_REVIEW: 'PENDING_REVIEW',
   PENDING: 'PENDING',
   APPROVED: 'APPROVED',
   REJECTED: 'REJECTED',
@@ -37,6 +40,9 @@ export const PAYMENT_METHOD = {
   CASH_ON_SERVICE: 'CASH_ON_SERVICE',
   PAY_LATER: 'PAY_LATER',
   CASH: 'CASH', // Backwards compatibility
+  UPI: 'UPI',
+  QR: 'QR',
+  NETBANKING: 'NETBANKING',
 };
 
 export const PAYMENT_STATUS = {
@@ -49,7 +55,6 @@ export const PAYMENT_STATUS = {
 export const DASHBOARD_DESTINATIONS = {
   CUSTOMER: '/customer/dashboard',
   PROVIDER: '/provider/dashboard',
-  SHOP_OWNER: '/shop/dashboard',
   ADMIN: '/admin/dashboard',
 };
 

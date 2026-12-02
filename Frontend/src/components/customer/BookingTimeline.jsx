@@ -42,7 +42,7 @@ export default function BookingTimeline({ booking }) {
                   }`}
                 />
               </div>
-              <span className={`mt-1.5 text-[11px] font-semibold ${done ? 'text-slate-800' : 'text-slate-400'}`}>
+              <span className={`mt-1.5 text-xs font-semibold ${done ? 'text-slate-800' : 'text-slate-400'}`}>
                 {BOOKING_STATUS_META[step].label}
                 <span className="sr-only">{done ? ' (done)' : ' (not reached)'}</span>
               </span>
@@ -70,7 +70,7 @@ export default function BookingTimeline({ booking }) {
               <span className="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-primary-500 ring-4 ring-white" aria-hidden="true" />
               <p className="text-xs font-bold text-slate-800">{BOOKING_STATUS_META[h.status]?.label || h.status}</p>
               {h.comment && <p className="text-xs text-slate-600">{h.comment}</p>}
-              <p className="text-[11px] text-slate-400">{formatDateTime(h.createdAt || h.timestamp)}</p>
+              <p className="text-xs text-slate-400">{formatDateTime(h.createdAt || h.timestamp)}</p>
             </li>
           ))}
         </ol>

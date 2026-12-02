@@ -1,16 +1,25 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
-export const getDashboardRoute = (role) => {
+export const isProviderVerifiedAndActive = (user) => {
+  if (!user || user.role !== 'PROVIDER') return false;
+  return (
+    user.accountStatus === 'ACTIVE' &&
+    user.providerProfile?.verificationStatus === 'APPROVED'
+  );
+};
+
+export const getDashboardRoute = (role, user = null) => {
   switch (role) {
     case 'ADMIN':
       return '/admin/dashboard';
     case 'PROVIDER':
+      if (user && !isProviderVerifiedAndActive(user)) {
+        return '/provider/verification';
+      }
       return '/provider/dashboard';
-    case 'SHOP_OWNER':
-      return '/shop/dashboard';
     case 'CUSTOMER':
     default:
       return '/customer/dashboard';
@@ -19,33 +28,45 @@ export const getDashboardRoute = (role) => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('sevasetu_user');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const savedToken = localStorage.getItem('sevasetu_token');
+      const saved = localStorage.getItem('sevasetu_user');
+      return savedToken && saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
   const [token, setToken] = useState(() => localStorage.getItem('sevasetu_token') || null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('sevasetu_token')));
+
+  const refreshUser = useCallback(async () => {
+    if (!token || !localStorage.getItem('sevasetu_token')) return null;
+    try {
+      const res = await api.get('/auth/me');
+      if (res?.data?.user) {
+        setUser(res.data.user);
+        localStorage.setItem('sevasetu_user', JSON.stringify(res.data.user));
+        return res.data.user;
+      }
+    } catch (err) {
+      if (err?.status !== 401) {
+        console.error('Session validation error:', err);
+      }
+      setUser(null);
+      setToken(null);
+      localStorage.removeItem('sevasetu_token');
+      localStorage.removeItem('sevasetu_user');
+    }
+    return null;
+  }, [token]);
 
   useEffect(() => {
-    const fetchMe = async () => {
-      if (token) {
-        try {
-          const res = await api.get('/auth/me');
-          if (res?.data?.user) {
-            setUser(res.data.user);
-            localStorage.setItem('sevasetu_user', JSON.stringify(res.data.user));
-          }
-        } catch (err) {
-          console.error('Session validation error:', err);
-          setUser(null);
-          setToken(null);
-          localStorage.removeItem('sevasetu_token');
-          localStorage.removeItem('sevasetu_user');
-        }
-      }
+    const init = async () => {
+      await refreshUser();
       setLoading(false);
     };
-    fetchMe();
-  }, [token]);
+    init();
+  }, [refreshUser]);
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
@@ -67,10 +88,20 @@ export const AuthProvider = ({ children }) => {
     return registeredUser;
   };
 
+  const googleLogin = async ({ credential, idToken, role = 'CUSTOMER', profile } = {}) => {
+    const res = await api.post('/auth/google', { credential, idToken, role, profile });
+    const { user: authUser, token: authToken } = res.data;
+    setUser(authUser);
+    setToken(authToken);
+    localStorage.setItem('sevasetu_token', authToken);
+    localStorage.setItem('sevasetu_user', JSON.stringify(authUser));
+    return authUser;
+  };
+
   const logout = async () => {
     try {
       if (token) await api.post('/auth/logout');
-    } catch (err) {
+    } catch {
       // ignore
     } finally {
       setUser(null);
@@ -94,10 +125,13 @@ export const AuthProvider = ({ children }) => {
         loading,
         isAuthenticated: !!user,
         role: user?.role,
+        isVerifiedProvider: isProviderVerifiedAndActive(user),
         login,
         register,
+        googleLogin,
         logout,
         updateUser,
+        refreshUser,
         getDashboardRoute,
       }}
     >

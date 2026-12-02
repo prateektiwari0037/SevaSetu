@@ -1,446 +1,66 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  Search,
-  MapPin,
-  ShieldCheck,
-  Zap,
-  Droplets,
-  Sparkles,
-  Tv,
-  Wrench,
-  Hammer,
-  Paintbrush,
-  BookOpen,
-  Wind,
-  Grid,
-  Star,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
-  AlertTriangle,
-  FileCheck,
-  Store,
-  ChevronRight,
-} from 'lucide-react';
+import { Search, MapPin, ShieldCheck, Zap, Droplets, Sparkles, Tv, Wrench, Hammer, Paintbrush, BookOpen, Wind, Grid2X2, CalendarCheck, MessageSquare, LockKeyhole, LifeBuoy, LocateFixed, CheckCircle2, Heart, Store } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
+import { useLocationContext } from '../../context/LocationContext';
+import useAsync from '../../hooks/useAsync';
+import { Button, LinkButton, EmptyState, ErrorState, LoadingGrid } from '../../components/ui';
+import { AnimatedSection, SectionHeading, SearchBar, Accordion } from '../../components/ui/Experience';
+import ServiceIllustration from '../../components/brand/ServiceIllustration';
+import ProviderCard from '../../components/customer/ProviderCard';
+import { getId } from '../../utils/customer';
 
+const icons = { electrician: Zap, plumber: Droplets, 'home-cleaning': Sparkles, 'appliance-repair': Tv, 'vehicle-repair': Wrench, carpenter: Hammer, painting: Paintbrush, 'home-tutor': BookOpen, 'ac-repair': Wind };
 export default function Home() {
-  const { t } = useLanguage();
+  const { lang } = useLanguage();
+  const { isAuthenticated, role, getDashboardRoute, user } = useAuth();
+  const { location, detectLiveLocation, loading: locating, error: locationError } = useLocationContext();
+  const l = (en, hi) => lang === 'hi' ? hi : en;
   const navigate = useNavigate();
-
-  const [categories, setCategories] = useState([]);
-  const [featuredProviders, setFeaturedProviders] = useState([]);
-  const [featuredShops, setFeaturedShops] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [pincode, setPincode] = useState(() => localStorage.getItem('sevasetu_pincode') || '400001');
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [catRes, provRes, shopRes] = await Promise.all([
-          api.get('/categories'),
-          api.get('/providers/nearby?pincode=' + pincode),
-          api.get('/shops?pincode=' + pincode),
-        ]);
-        setCategories(catRes.data || []);
-        setFeaturedProviders((provRes.data || []).slice(0, 4));
-        setFeaturedShops((shopRes.data || []).slice(0, 3));
-      } catch (err) {
-        console.error('Home data load error:', err);
-      }
-    };
-    fetchData();
-  }, [pincode]);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    navigate(`/services?search=${encodeURIComponent(searchQuery)}&pincode=${encodeURIComponent(pincode)}`);
-  };
-
-  const getCategoryIcon = (slug) => {
-    switch (slug) {
-      case 'electrician':
-        return Zap;
-      case 'plumber':
-        return Droplets;
-      case 'home-cleaning':
-        return Sparkles;
-      case 'appliance-repair':
-        return Tv;
-      case 'vehicle-repair':
-        return Wrench;
-      case 'carpenter':
-        return Hammer;
-      case 'painting':
-        return Paintbrush;
-      case 'home-tutor':
-        return BookOpen;
-      case 'ac-repair':
-        return Wind;
-      default:
-        return Grid;
-    }
-  };
-
-  return (
-    <div className="space-y-16 pb-16">
-      {/* Hero Section */}
-      <section className="relative bg-gradient-to-b from-primary-50/70 via-slate-50 to-white pt-16 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
-        <div className="max-w-5xl mx-auto text-center space-y-8 relative z-10">
-          {/* Trust Pill */}
-          <div className="inline-flex items-center space-x-2 bg-white px-3.5 py-1.5 rounded-full border border-primary-200 text-xs font-semibold text-primary-800 shadow-xs">
-            <ShieldCheck className="w-4 h-4 text-primary-600" />
-            <span>100% Admin Verified Local Technicians & Independent Pros</span>
-          </div>
-
-          {/* Heading */}
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight">
-            {t('heroTitle')}
-          </h1>
-          <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-600 leading-relaxed">
-            {t('heroSubtitle')}
-          </p>
-
-          {/* Search Box */}
-          <form
-            onSubmit={handleSearch}
-            className="max-w-3xl mx-auto bg-white p-2.5 sm:p-3 rounded-2xl shadow-xl border border-slate-200/80 flex flex-col sm:flex-row gap-2.5"
-          >
-            <div className="flex-1 flex items-center px-3 bg-slate-50 rounded-xl border border-slate-100">
-              <Search className="w-5 h-5 text-slate-400 shrink-0 mr-2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('searchPlaceholder')}
-                className="w-full bg-transparent py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-hidden"
-              />
-            </div>
-            <div className="sm:w-44 flex items-center px-3 bg-slate-50 rounded-xl border border-slate-100">
-              <MapPin className="w-4 h-4 text-primary-600 shrink-0 mr-2" />
-              <input
-                type="text"
-                maxLength={6}
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value)}
-                placeholder="Pincode"
-                className="w-full bg-transparent py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-hidden"
-              />
-            </div>
-            <button
-              type="submit"
-              className="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-primary-500/20 transition flex items-center justify-center space-x-2"
-            >
-              <span>{t('searchButton')}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-
-          {/* Quick Metrics */}
-          <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-2xl mx-auto text-center">
-            <div className="p-3 bg-white/70 backdrop-blur-xs rounded-xl border border-slate-100 shadow-xs">
-              <span className="text-xl font-bold text-slate-900">10+</span>
-              <span className="block text-xs text-slate-500">Service Categories</span>
-            </div>
-            <div className="p-3 bg-white/70 backdrop-blur-xs rounded-xl border border-slate-100 shadow-xs">
-              <span className="text-xl font-bold text-slate-900">100%</span>
-              <span className="block text-xs text-slate-500">Verified IDs</span>
-            </div>
-            <div className="p-3 bg-white/70 backdrop-blur-xs rounded-xl border border-slate-100 shadow-xs">
-              <span className="text-xl font-bold text-slate-900">30 Days</span>
-              <span className="block text-xs text-slate-500">Service Warranty</span>
-            </div>
-            <div className="p-3 bg-white/70 backdrop-blur-xs rounded-xl border border-slate-100 shadow-xs">
-              <span className="text-xl font-bold text-red-600">Priority</span>
-              <span className="block text-xs text-slate-500">Emergency SOS</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Emergency SOS Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-start space-x-4">
-            <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-7 h-7 text-white animate-bounce" />
-            </div>
-            <div>
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider mb-1">
-                Immediate Urgent Dispatch
-              </span>
-              <h3 className="text-xl sm:text-2xl font-extrabold">{t('emergencyBannerTitle')}</h3>
-              <p className="text-red-100 text-xs sm:text-sm mt-1 max-w-xl">
-                {t('emergencyBannerText')}
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/customer/emergency"
-            className="px-6 py-3 bg-white hover:bg-red-50 text-red-700 font-bold text-sm rounded-2xl shadow-lg transition whitespace-nowrap shrink-0"
-          >
-            {t('requestEmergencyBtn')}
-          </Link>
-        </div>
-      </section>
-
-      {/* Popular Categories Grid */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">{t('popularCategories')}</h2>
-            <p className="text-xs text-slate-500 mt-1">{t('browseByService')}</p>
-          </div>
-          <Link
-            to="/services"
-            className="text-xs font-semibold text-primary-600 hover:text-primary-700 flex items-center"
-          >
-            <span>{t('viewAllCategories')}</span>
-            <ChevronRight className="w-4 h-4 ml-1" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-          {categories.map((cat) => {
-            const Icon = getCategoryIcon(cat.slug);
-            return (
-              <Link
-                key={cat.id}
-                to={`/services?category=${cat.slug}`}
-                className="group bg-white p-5 rounded-2xl border border-slate-200/80 hover:border-primary-400 hover:shadow-lg hover:-translate-y-1 transition duration-200 text-center flex flex-col items-center"
-              >
-                <div className="w-14 h-14 rounded-2xl bg-primary-50 text-primary-600 group-hover:bg-primary-600 group-hover:text-white flex items-center justify-center transition mb-3">
-                  <Icon className="w-7 h-7" />
-                </div>
-                <h4 className="text-sm font-bold text-slate-800 group-hover:text-primary-700 transition">
-                  {cat.name}
-                </h4>
-                <span className="text-[11px] text-slate-400 mt-1">
-                  {cat._count?.services || 0} Services
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Multiple Quotation Feature Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-slate-900 rounded-3xl p-8 sm:p-12 text-white relative overflow-hidden">
-          <div className="max-w-2xl space-y-5 relative z-10">
-            <div className="inline-flex items-center space-x-2 bg-primary-950 text-primary-400 border border-primary-800/80 px-3 py-1 rounded-full text-xs font-semibold">
-              <FileCheck className="w-4 h-4" />
-              <span>Transparent Market Pricing</span>
-            </div>
-            <h3 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Compare Multiple Quotations from Nearby Verified Pros
-            </h3>
-            <p className="text-slate-300 text-sm leading-relaxed">
-              Have a custom repair, wiring job, or renovation? Submit your requirement once and receive independent, transparent bids from local professionals. Compare prices and choose the best offer with zero hidden costs.
-            </p>
-            <div className="pt-2 flex flex-wrap gap-4">
-              <Link
-                to="/customer/book-service"
-                className="px-6 py-3 bg-primary-600 hover:bg-primary-500 text-white font-semibold text-xs rounded-xl shadow-md transition"
-              >
-                Request Quotations Now
-              </Link>
-              <Link
-                to="/about"
-                className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-xl transition"
-              >
-                How It Works
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Verified Providers */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">Featured Local Professionals</h2>
-            <p className="text-xs text-slate-500 mt-1">Top-rated certified technicians in your pincode area</p>
-          </div>
-          <Link
-            to="/providers"
-            className="text-xs font-semibold text-primary-600 hover:text-primary-700 flex items-center"
-          >
-            <span>View All Providers</span>
-            <ChevronRight className="w-4 h-4 ml-1" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {featuredProviders.map((provider) => (
-            <div
-              key={provider.id}
-              className="bg-white rounded-2xl border border-slate-200/80 hover:shadow-xl hover:border-primary-300 transition duration-200 p-5 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between mb-3">
-                  <div className="w-12 h-12 rounded-xl bg-slate-100 text-primary-700 font-bold flex items-center justify-center text-lg border border-slate-200">
-                    {provider.fullName?.charAt(0)}
-                  </div>
-                  {provider.verificationStatus === 'APPROVED' && (
-                    <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                      <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" /> Verified
-                    </span>
-                  )}
-                </div>
-
-                <h3 className="font-bold text-slate-900 text-base">{provider.fullName}</h3>
-                <p className="text-xs text-primary-600 font-medium">
-                  {provider.businessName || provider.primaryCategory}
-                </p>
-
-                <div className="flex items-center space-x-2 my-2 text-xs text-slate-500">
-                  <div className="flex items-center text-amber-500 font-bold">
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 mr-1" />
-                    <span>{provider.ratingAverage || 5.0}</span>
-                  </div>
-                  <span>•</span>
-                  <span>{provider.experienceYears} Years Exp</span>
-                </div>
-
-                <p className="text-xs text-slate-600 line-clamp-2 mt-2 leading-relaxed">
-                  {provider.bio || 'Experienced local professional providing reliable service.'}
-                </p>
-
-                {/* Skills tags */}
-                <div className="flex flex-wrap gap-1 mt-3">
-                  {(provider.skills || []).slice(0, 3).map((s, i) => (
-                    <span
-                      key={i}
-                      className="px-2 py-0.5 bg-slate-100 text-[10px] font-medium text-slate-600 rounded-md"
-                    >
-                      {s}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
-                <Link
-                  to={`/providers/${provider.id}`}
-                  className="w-full text-center py-2 bg-primary-50 hover:bg-primary-600 text-primary-700 hover:text-white font-semibold text-xs rounded-xl transition"
-                >
-                  View Profile & Book
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Local Shops Integration Preview */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">Local Spare Parts & Hardware Shops</h2>
-            <p className="text-xs text-slate-500 mt-1">Order genuine electrical, plumbing & repair materials directly</p>
-          </div>
-          <Link
-            to="/shops"
-            className="text-xs font-semibold text-primary-600 hover:text-primary-700 flex items-center"
-          >
-            <span>Explore Shops</span>
-            <ChevronRight className="w-4 h-4 ml-1" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {featuredShops.map((shop) => (
-            <div
-              key={shop.id}
-              className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:shadow-lg transition flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded-md">
-                    {shop.shopCategory}
-                  </span>
-                  <span className="text-xs text-slate-400 flex items-center">
-                    <Clock className="w-3.5 h-3.5 mr-1" /> {shop.openingHours || 'Open Today'}
-                  </span>
-                </div>
-                <h3 className="text-base font-bold text-slate-900 mt-1">{shop.shopName}</h3>
-                <p className="text-xs text-slate-500 mt-1 flex items-center">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400 mr-1 shrink-0" />
-                  <span className="truncate">{shop.address}, {shop.pincode}</span>
-                </p>
-                <p className="text-xs text-slate-600 mt-3 line-clamp-2 leading-relaxed">
-                  {shop.description}
-                </p>
-
-                {/* Catalog Items count */}
-                <div className="mt-4 p-2.5 bg-slate-50 rounded-xl text-xs text-slate-700 flex items-center justify-between">
-                  <span className="font-medium">In-Stock Catalog Items</span>
-                  <span className="font-bold text-primary-600">{shop.catalogItems?.length || 0} items</span>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-slate-100">
-                <Link
-                  to={`/shops/${shop.id}`}
-                  className="block text-center py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition"
-                >
-                  View Catalog & Contact Shop
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Why Choose SevaSetu Value Props */}
-      <section className="bg-slate-100 py-16 px-4 sm:px-6 lg:px-8 border-y border-slate-200">
-        <div className="max-w-7xl mx-auto space-y-12">
-          <div className="text-center max-w-2xl mx-auto space-y-2">
-            <h2 className="text-3xl font-extrabold text-slate-900">{t('whyChooseTitle')}</h2>
-            <p className="text-sm text-slate-600">
-              Built on transparency, verified accountability, and community empowerment.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">{t('feature1Title')}</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{t('feature1Desc')}</p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
-                <FileCheck className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">{t('feature2Title')}</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{t('feature2Desc')}</p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">{t('feature3Title')}</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{t('feature3Desc')}</p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
-                <Store className="w-6 h-6" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-base">{t('feature4Title')}</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">{t('feature4Desc')}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-  );
+  const [search, setSearch] = useState('');
+  const hasCoordinates = location?.latitude != null && location?.longitude != null && Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude));
+  const categories = useAsync(async () => (await api.get('/categories')).data || [], [], { initialData: [] });
+  const providers = useAsync(async () => {
+    if (!hasCoordinates) return [];
+    const query = new URLSearchParams({ latitude: location.latitude, longitude: location.longitude, maxDistanceKm: 10, sortBy: 'distance' });
+    return ((await api.get(`/providers/nearby?${query}`)).data || []).slice(0, 3);
+  }, [location?.latitude, location?.longitude], { initialData: [] });
+  const shops = useAsync(async () => (await api.get('/shops')).data || [], [], { initialData: [] });
+  const browsePath = role === 'CUSTOMER' ? '/customer/services' : '/services';
+  const submitSearch = e => { e.preventDefault(); navigate(`${browsePath}?search=${encodeURIComponent(search.trim())}`); };
+  const features = [
+    [ShieldCheck, l('Verification you can see', 'सत्यापन की स्पष्ट जानकारी'), l('Check each professional’s verification status before you decide.', 'निर्णय लेने से पहले पेशेवर की सत्यापन स्थिति देखें।')],
+    [MapPin, l('Closer to your home', 'आपके घर के पास'), l('Discover professionals using your actual service location.', 'अपने वास्तविक सेवा स्थान के आधार पर पेशेवर खोजें।')],
+    [CalendarCheck, l('Bookings, brought together', 'सभी बुकिंग एक जगह'), l('Choose your service, share the details, and follow its progress.', 'सेवा चुनें, विवरण साझा करें और प्रगति देखें।')],
+    [MessageSquare, l('Reviews from customers', 'ग्राहकों की समीक्षाएँ'), l('Read available feedback and share your own after a completed service.', 'उपलब्ध समीक्षाएँ पढ़ें और सेवा के बाद अपना अनुभव साझा करें।')],
+    [LockKeyhole, l('Your own service space', 'आपका अपना सेवा खाता'), l('Keep your bookings, saved addresses, and favorite providers together.', 'अपनी बुकिंग, सहेजे गए पते और पसंदीदा पेशेवर एक जगह रखें।')],
+    [LifeBuoy, l('A way to resolve concerns', 'समस्याओं का समाधान'), l('Raise a complaint from your account and track its status.', 'अपने खाते से शिकायत दर्ज करें और उसकी स्थिति देखें।')],
+  ];
+  const faqs = [
+    [l('What is SevaSetu?', 'सेवासेतु क्या है?'), l('SevaSetu connects customers with local service providers. Explore services, view professional profiles, and manage bookings from your account.', 'सेवासेतु ग्राहकों को स्थानीय सेवा प्रदाताओं से जोड़ता है। सेवाएँ खोजें, पेशेवरों की प्रोफ़ाइल देखें और अपने खाते से बुकिंग संभालें।')],
+    [l('How do I book a service?', 'मैं सेवा कैसे बुक करूँ?'), l('Create a customer account or sign in, choose a service and an eligible provider, then enter your address, preferred slot, and service details. Track the provider’s response in My Bookings.', 'ग्राहक खाते में साइन इन करें, सेवा और पात्र प्रदाता चुनें, फिर पता, समय और काम का विवरण भरें। मेरी बुकिंग में प्रदाता का जवाब देखें।')],
+    [l('How are service providers verified?', 'सेवा प्रदाताओं का सत्यापन कैसे होता है?'), l('Providers submit their profile and required documents for administrator review. Their status is shown on their profile. Only approved, active providers can access booking operations.', 'प्रदाता अपनी प्रोफ़ाइल और आवश्यक दस्तावेज़ व्यवस्थापक की समीक्षा के लिए भेजते हैं। केवल स्वीकृत और सक्रिय प्रदाता बुकिंग का काम कर सकते हैं।')],
+    [l('How can I become a service provider?', 'मैं सेवा प्रदाता कैसे बनूँ?'), l('Choose Service Provider when registering. Complete your onboarding and document submission in the Verification Desk, then wait for administrator approval.', 'पंजीकरण के समय सेवा प्रदाता चुनें। सत्यापन डेस्क में अपनी जानकारी और दस्तावेज़ जमा करें और व्यवस्थापक की स्वीकृति की प्रतीक्षा करें।')],
+    [l('How are nearby providers discovered?', 'आसपास के प्रदाता कैसे खोजे जाते हैं?'), l('Allow location access to search using your coordinates. Customer service discovery finds eligible professionals within the configured 10 km radius. Availability depends on your area and the service selected.', 'अपने निर्देशांक के आधार पर खोजने के लिए स्थान की अनुमति दें। ग्राहक सेवा खोज निर्धारित 10 किमी क्षेत्र में पात्र पेशेवरों को दिखाती है। उपलब्धता आपके क्षेत्र और सेवा पर निर्भर है।')],
+    [l('How can I contact customer support?', 'ग्राहक सहायता कैसे प्राप्त करूँ?'), l('Visit the Contact page for available support options. Customers can open the Support section or submit and track a complaint from their dashboard.', 'उपलब्ध सहायता के लिए संपर्क पेज देखें। ग्राहक अपने डैशबोर्ड से सहायता या शिकायत अनुभाग खोल सकते हैं।')],
+  ].map(([question, answer]) => ({ question, answer }));
+  return <div className="landing-page">
+    <section className="landing-hero"><div className="site-container hero-grid"><div>
+      <AnimatedSection><p className="hero-eyebrow">{l('Your Neighborhood. Your Trusted Professionals.', 'आपका पड़ोस। आपके भरोसेमंद पेशेवर।')}</p><h1 className="hero-title">{l(<>Trusted local services,<br/><em>just a click away.</em></>, <>भरोसेमंद स्थानीय सेवाएँ,<br/><em>बस एक क्लिक दूर।</em></>)}</h1></AnimatedSection>
+      <AnimatedSection delay={.1}><p className="hero-description">{l('Find skilled local professionals for home repairs, maintenance, cleaning, and everyday services — all in one place.', 'घर की मरम्मत, रखरखाव, सफ़ाई और रोज़मर्रा के कामों के लिए कुशल स्थानीय पेशेवर — सब एक जगह।')}</p></AnimatedSection>
+      <AnimatedSection delay={.2}><div className="hero-search"><SearchBar value={search} onChange={e => setSearch(e.target.value)} onSubmit={submitSearch} placeholder={l('What can we help you with?', 'आपको किस सेवा की ज़रूरत है?')} label={l('Search services', 'सेवाएँ खोजें')}><Button type="submit" className="shrink-0">{l('Find a Service', 'सेवा खोजें')}</Button></SearchBar></div><div className="hero-location"><MapPin size={14} aria-hidden="true"/><span>{location?.locality || location?.city || location?.pincode || (hasCoordinates ? l('Saved service location', 'सहेजा गया सेवा स्थान') : l('Find help in your neighborhood', 'अपने पड़ोस में मदद खोजें'))}</span><button type="button" disabled={locating} onClick={detectLiveLocation}>{locating ? l('Locating…', 'स्थान खोज रहे हैं…') : l('Use my location', 'मेरा स्थान उपयोग करें')}</button></div>{locationError && <p role="status" className="text-xs text-amber-800 mb-4">{locationError}</p>}<div className="hero-actions"><LinkButton to={isAuthenticated ? getDashboardRoute(role, user) : '/register?role=PROVIDER'} variant="secondary">{l('Become a Service Provider', 'सेवा प्रदाता बनें')}</LinkButton><span className="text-xs text-slate-500 flex items-center gap-2"><ShieldCheck size={16} className="text-primary-600"/>{l('Local expertise. A personal touch.', 'स्थानीय कौशल। व्यक्तिगत देखभाल।')}</span></div></AnimatedSection>
+    </div><AnimatedSection delay={.15}><ServiceIllustration/></AnimatedSection></div></section>
+    <div className="trust-strip"><div className="site-container trust-strip-inner"><span><ShieldCheck/>{l('Clear verification status', 'स्पष्ट सत्यापन स्थिति')}</span><span><MapPin/>{l('Location-based discovery', 'स्थान के आधार पर खोज')}</span><span><CalendarCheck/>{l('Bookings in one place', 'सभी बुकिंग एक जगह')}</span><span><Heart/>{l('Made for your neighborhood', 'आपके पड़ोस के लिए')}</span></div></div>
+    <AnimatedSection as="section" className="site-container section-space" id="services"><SectionHeading eyebrow={l('Everyday help, thoughtfully connected', 'रोज़मर्रा के कामों के लिए')} title={l('Explore Services Near You', 'आसपास की सेवाएँ खोजें')} description={l('From a small fix to a fresh start. Find the right service for your home.', 'छोटी मरम्मत से नई शुरुआत तक। अपने घर के लिए सही सेवा खोजें।')} action={<LinkButton to={browsePath} variant="secondary">{l('Explore all services', 'सभी सेवाएँ देखें')}</LinkButton>}/>{categories.loading ? <LoadingGrid count={8} columns="sm:grid-cols-2 lg:grid-cols-4"/> : categories.error ? <ErrorState title="Services could not be loaded" error={categories.error} onRetry={categories.reload}/> : !categories.data.length ? <EmptyState icon={Wrench} title={l('Services are being added', 'सेवाएँ जोड़ी जा रही हैं')} description={l('Available service categories will appear here.', 'उपलब्ध सेवा श्रेणियाँ यहाँ दिखाई देंगी।')}/> : <div className="category-grid">{categories.data.map(cat => { const Icon = icons[cat.slug] || Grid2X2; return <Link key={getId(cat)} to={`${browsePath}?category=${encodeURIComponent(role === 'CUSTOMER' ? getId(cat) : cat.slug)}`} className="category-tile"><span className="category-icon"><Icon size={26}/></span><div><h3>{lang === 'hi' ? cat.nameHi || cat.name : cat.name}</h3><p>{cat.description || l('Explore services', 'सेवाएँ देखें')}</p></div></Link>; })}</div>}</AnimatedSection>
+    <section className="how-section section-space" id="how-it-works"><div className="site-container"><SectionHeading eyebrow={l('Less searching. More living.', 'आसान खोज, आसान जीवन')} title={l('A simpler way to get things done.', 'काम करवाने का आसान तरीका।')} centered/><div className="step-grid">{[[Search,l('Choose Your Service','अपनी सेवा चुनें'),l('Tell us what your home needs. Explore the services available on SevaSetu.','अपने घर की ज़रूरत के अनुसार उपलब्ध सेवाएँ देखें।')],[MapPin,l('Find Nearby Professionals','आसपास के पेशेवर खोजें'),l('Use your location to discover professionals and review their profiles.','अपने स्थान से पेशेवर खोजें और उनकी प्रोफ़ाइल देखें।')],[CalendarCheck,l('Book and Get It Done','बुक करें और काम करवाएँ'),l('Pick a provider, request a time, and follow your booking from start to finish.','प्रदाता चुनें, समय का अनुरोध करें और बुकिंग की प्रगति देखें।')]].map(([Icon,title,description],i)=><AnimatedSection key={title} delay={i*.08} className="step-card"><span className="step-number" aria-hidden="true">0{i+1}</span><span className="step-icon"><Icon size={25}/></span><h3>{title}</h3><p>{description}</p></AnimatedSection>)}</div></div></section>
+    <AnimatedSection as="section" className="site-container section-space"><SectionHeading eyebrow={l('Good people. Close by.', 'अच्छे पेशेवर। आपके पास।')} title={l('Meet your local professionals', 'स्थानीय पेशेवरों से मिलें')} description={l('Explore real profiles and choose the right person for the job.', 'असली प्रोफ़ाइल देखें और काम के लिए सही व्यक्ति चुनें।')} action={<LinkButton variant="secondary" to={role === 'CUSTOMER' ? '/customer/services' : '/providers'}>{l('Find Professionals', 'पेशेवर खोजें')}</LinkButton>}/>{!hasCoordinates ? <EmptyState icon={MapPin} title={l('Your neighborhood starts with your location', 'अपने स्थान से शुरुआत करें')} description={l('Share your location to see available professionals within 10 km. You can still browse services without it.', '10 किमी में उपलब्ध पेशेवर देखने के लिए अपना स्थान साझा करें। बिना स्थान के भी सेवाएँ देख सकते हैं।')} action={<Button onClick={detectLiveLocation} loading={locating} icon={LocateFixed}>{l('Use my location', 'मेरा स्थान उपयोग करें')}</Button>}/> : providers.loading ? <LoadingGrid count={3}/> : providers.error ? <ErrorState error={providers.error} onRetry={providers.reload}/> : !providers.data.length ? <EmptyState icon={Search} title={l('No matching professionals are currently available in your area.', 'आपके क्षेत्र में अभी कोई उपयुक्त पेशेवर उपलब्ध नहीं है।')} description={l('Explore the service catalog or refresh your location to try again.', 'सेवा सूची देखें या अपना स्थान फिर से अपडेट करें।')} action={<LinkButton to={browsePath}>{l('Browse services', 'सेवाएँ देखें')}</LinkButton>}/> : <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">{providers.data.map(p=><ProviderCard key={getId(p)} provider={p} basePath={role === 'CUSTOMER' ? '/customer/providers' : '/providers'}/>)}</div>}</AnimatedSection>
+    <section className="bg-white border-y border-slate-200 section-space"><div className="site-container"><SectionHeading eyebrow={l('The SevaSetu difference', 'सेवासेतु का अनुभव')} title={l('Everything you need. A little less worry.', 'हर ज़रूरत का ख्याल। थोड़ी कम चिंता।')} centered/><div className="feature-grid">{features.map(([Icon,title,desc])=><AnimatedSection as="section" key={title}><article><Icon aria-hidden="true"/><h3>{title}</h3><p>{desc}</p></article></AnimatedSection>)}</div></div></section>
+    <AnimatedSection as="section" className="site-container section-space location-section"><div className="location-visual" aria-hidden="true"><div className="location-ring"/><span className="location-pin"><MapPin size={32}/></span><div className="location-caption"><span>{l('Your service neighborhood', 'आपका सेवा क्षेत्र')}</span><strong className="text-primary-700 bg-primary-50 px-2.5 py-0.5 rounded-full">10 km</strong></div></div><div><p className="eyebrow mb-4">{l('Rooted in your neighborhood', 'आपके पड़ोस से जुड़े')}</p><h2 className="text-3xl sm:text-4xl font-bold">{l('Great help can be closer than you think.', 'अच्छी मदद आपके पास ही हो सकती है।')}</h2><p className="mt-5 text-slate-600 leading-relaxed">{l('SevaSetu uses your service location to find nearby professionals. See distance and visiting charges when available, before making a booking.', 'सेवासेतु आपके स्थान से आसपास के पेशेवर खोजता है। बुकिंग से पहले उपलब्ध दूरी और विज़िट शुल्क देखें।')}</p><p className="text-sm text-slate-500 mt-3 mb-6">{l('The illustration shows the discovery radius, not a map of your current location.', 'चित्र खोज क्षेत्र दिखाता है, आपके वास्तविक स्थान का नक्शा नहीं।')}</p><Button icon={LocateFixed} onClick={detectLiveLocation} loading={locating}>{l('Find my neighborhood', 'मेरा क्षेत्र खोजें')}</Button></div></AnimatedSection>
+    <section className="site-container"><AnimatedSection className="trust-panel"><div><p className="text-coral-400 text-xs font-bold uppercase tracking-widest mb-4">{l('Confidence at every step', 'हर कदम पर भरोसा')}</p><h2>{l('Trust is in the details.', 'भरोसा जानकारी से बनता है।')}</h2><p>{l('Know who you’re booking. Understand the service. Keep a record of what happens next.', 'जानें कि आप किसे बुक कर रहे हैं। सेवा को समझें और पूरी प्रक्रिया का रिकॉर्ड रखें।')}</p></div><div>{[[ShieldCheck,l('Visible verification','सत्यापन की जानकारी'),l('Look for the approval label on each profile.','हर प्रोफ़ाइल पर स्वीकृति का लेबल देखें।')],[MessageSquare,l('Feedback that belongs to a service','सेवा से जुड़ी प्रतिक्रिया'),l('Customer reviews are linked to completed bookings.','ग्राहक समीक्षाएँ पूरी हुई बुकिंग से जुड़ी हैं।')],[CheckCircle2,l('A clear booking record','स्पष्ट बुकिंग रिकॉर्ड'),l('Follow status updates in your personal dashboard.','अपने डैशबोर्ड में स्थिति के अपडेट देखें।')]].map(([Icon,title,desc])=><div className="trust-point" key={title}><Icon size={21}/><div><h3 className="font-semibold text-base">{title}</h3><p>{desc}</p></div></div>)}</div></AnimatedSection></section>
+    {shops.data.length > 0 && <AnimatedSection as="section" className="site-container section-space"><SectionHeading eyebrow={l('Around the corner', 'आपके आसपास')} title={l('Local shops for the finishing touches', 'ज़रूरी सामान के लिए स्थानीय दुकानें')} action={<LinkButton variant="secondary" to="/shops">{l('Explore shops','दुकानें देखें')}</LinkButton>}/><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">{shops.data.slice(0,3).map(shop=><Link to={`/shops/${getId(shop)}`} key={getId(shop)} className="surface-card p-6 hover:border-primary-300"><Store className="text-primary-600 mb-4"/><h3 className="font-bold">{shop.shopName}</h3><p className="text-sm text-slate-500 mt-2">{[shop.address,shop.pincode].filter(Boolean).join(', ')}</p><p className="text-sm text-primary-700 mt-4 font-semibold">{l('View catalog','कैटलॉग देखें')}</p></Link>)}</div></AnimatedSection>}
+    <section className="site-container section-space faq-layout"><div><SectionHeading eyebrow={l('A little clarity','कुछ सवालों के जवाब')} title={l('Good questions. Clear answers.','अच्छे सवाल। स्पष्ट जवाब।')} description={l('Getting started should feel simple. Here’s what to know.','शुरुआत आसान होनी चाहिए। ये जानकारी आपके काम आएगी।')}/><Link to="/contact" className="text-primary-700 text-sm font-semibold underline underline-offset-4">{l('Visit our support page','सहायता पेज देखें')}</Link></div><Accordion items={faqs}/></section>
+    <section className="final-cta"><div className="site-container"><p className="eyebrow mb-4">{l('A better everyday starts here','बेहतर रोज़मर्रा की शुरुआत')}</p><h2>{l('Your Next Trusted Service Is Just a Click Away.','आपकी अगली भरोसेमंद सेवा बस एक क्लिक दूर है।')}</h2><p>{l('Connecting you with trusted local professionals.','आपको भरोसेमंद स्थानीय पेशेवरों से जोड़ते हैं।')}</p><div className="flex justify-center flex-wrap gap-3"><LinkButton to={browsePath} size="lg">{l('Explore Services','सेवाएँ देखें')}</LinkButton><LinkButton to={isAuthenticated ? getDashboardRoute(role,user) : '/register'} variant="secondary" size="lg">{isAuthenticated ? l('Open Dashboard','डैशबोर्ड खोलें') : l('Create Account','खाता बनाएँ')}</LinkButton></div></div></section>
+  </div>;
 }

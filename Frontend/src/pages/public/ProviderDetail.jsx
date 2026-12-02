@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
@@ -12,8 +13,12 @@ import {
   Award,
 } from 'lucide-react';
 import api from '../../services/api';
+import VerificationBadge from '../../components/common/VerificationBadge';
+import FavoriteButton from '../../components/customer/FavoriteButton';
+import { normalizeWeeklyAvailability } from '../../utils/customer';
 
 export default function ProviderDetail() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const { id } = useParams();
   const [provider, setProvider] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -24,6 +29,7 @@ export default function ProviderDetail() {
         const res = await api.get(`/providers/${id}`);
         setProvider(res.data);
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchProvider });
         console.error('Failed to load provider profile:', err);
       } finally {
         setLoading(false);
@@ -31,6 +37,8 @@ export default function ProviderDetail() {
     };
     fetchProvider();
   }, [id]);
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   if (loading) {
     return (
@@ -59,17 +67,22 @@ export default function ProviderDetail() {
       {/* Provider Header Banner */}
       <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-start justify-between gap-8">
         <div className="flex flex-col sm:flex-row items-start sm:items-center space-y-4 sm:space-y-0 sm:space-x-6">
-          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-primary-100 text-primary-700 font-extrabold flex items-center justify-center text-3xl border border-primary-200 shrink-0">
-            {provider.fullName?.charAt(0)}
-          </div>
+          {provider.avatarUrl ? (
+            <img
+              src={provider.avatarUrl}
+              alt={provider.fullName}
+              className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl object-cover border border-slate-200 shrink-0"
+            />
+          ) : (
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-primary-100 text-primary-700 font-extrabold flex items-center justify-center text-3xl border border-primary-200 shrink-0">
+              {provider.fullName?.charAt(0)}
+            </div>
+          )}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">{provider.fullName}</h1>
-              {provider.verificationStatus === 'APPROVED' && (
-                <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                  <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" /> Verified Pro
-                </span>
-              )}
+              <VerificationBadge verificationStatus={provider.verificationStatus} showSubtext size="lg" />
+              <FavoriteButton provider={provider} showLabel />
             </div>
 
             <p className="text-sm font-semibold text-primary-600">
@@ -79,34 +92,50 @@ export default function ProviderDetail() {
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-1">
               <div className="flex items-center text-amber-500 font-bold">
                 <Star className="w-4 h-4 fill-amber-400 text-amber-400 mr-1" />
-                <span>{provider.ratingAverage || 5.0}</span>
+                <span>{provider.ratingAverage || 0}</span>
                 <span className="text-slate-400 font-normal ml-1">({provider.reviews?.length || 0} reviews)</span>
               </div>
               <span>•</span>
               <span className="flex items-center font-medium">
                 <Award className="w-3.5 h-3.5 text-slate-400 mr-1" />
-                {provider.experienceYears} Years Experience
+                {provider.experienceYears || 0} Years Experience
               </span>
-              <span>•</span>
-              <span>Pincode: {provider.servicePincode || '400001'}</span>
+              {provider.servicePincode && (
+                <>
+                  <span>•</span>
+                  <span>Pincode: {provider.servicePincode}</span>
+                </>
+              )}
             </div>
           </div>
         </div>
 
         {/* Quick Action */}
         <div className="w-full md:w-auto shrink-0 flex flex-col sm:flex-row gap-3">
-          <Link
-            to={`/customer/book-service?providerId=${provider.id}`}
-            className="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-md shadow-primary-500/20 transition text-center"
-          >
-            Book Directly
-          </Link>
-          <Link
-            to={`/customer/book-service?providerId=${provider.id}&mode=quotation`}
-            className="px-5 py-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl transition text-center"
-          >
-            Request Custom Quotation
-          </Link>
+          {provider.verificationStatus === 'APPROVED' && provider.isEligibleForBooking !== false ? (
+            <>
+              <Link
+                to={`/customer/book-service?providerId=${provider.id}`}
+                className="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-primary-500/20 transition text-center"
+              >
+                Book Directly
+              </Link>
+              <Link
+                to={`/customer/book-service?providerId=${provider.id}&mode=quotation`}
+                className="px-5 py-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl transition text-center"
+              >
+                Request Custom Quotation
+              </Link>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="px-6 py-3 bg-slate-200 text-slate-500 font-bold text-xs rounded-xl cursor-not-allowed"
+            >
+              Booking Unavailable (Not Verified)
+            </button>
+          )}
         </div>
       </div>
 
@@ -156,8 +185,8 @@ export default function ProviderDetail() {
                     <div>
                       <h4 className="font-bold text-slate-900 text-sm">{ps.service?.name}</h4>
                       <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{ps.service?.description}</p>
-                      <span className="inline-flex items-center text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded mt-1.5">
-                        <ShieldCheck className="w-3 h-3 mr-1" /> {ps.service?.warrantyDays || 30}-Day Warranty
+                      <span className="inline-flex items-center text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded mt-1.5">
+                        <ShieldCheck className="w-3 h-3 mr-1" /> {ps.service?.warrantyDays ? `${ps.service.warrantyDays}-Day Warranty` : 'No warranty listed'}
                       </span>
                     </div>
                     <div className="text-right shrink-0">
@@ -183,7 +212,7 @@ export default function ProviderDetail() {
               <h3 className="text-lg font-bold text-slate-900">Customer Reviews & Ratings</h3>
               <div className="flex items-center text-amber-500 font-bold text-sm">
                 <Star className="w-4 h-4 fill-amber-400 mr-1" />
-                <span>{provider.ratingAverage || 5.0} / 5.0</span>
+                <span>{provider.ratingAverage || 'New'} / 5.0</span>
               </div>
             </div>
 
@@ -211,7 +240,7 @@ export default function ProviderDetail() {
                     <p className="text-xs text-slate-600 leading-relaxed">{rev.comment}</p>
                     {rev.providerReply && (
                       <div className="mt-2 pl-3 border-l-2 border-primary-500 bg-primary-50/50 p-2 rounded-r-xl">
-                        <span className="text-[10px] font-bold text-primary-800 uppercase">Provider Response:</span>
+                        <span className="text-xs font-bold text-primary-800 uppercase">Provider Response:</span>
                         <p className="text-xs text-slate-700 mt-0.5">{rev.providerReply}</p>
                       </div>
                     )}
@@ -229,18 +258,20 @@ export default function ProviderDetail() {
               <Clock className="w-4 h-4 text-primary-600 mr-2" /> Working Hours & Availability
             </h3>
             <div className="divide-y divide-slate-100 text-xs">
-              {(!provider.availability || provider.availability.length === 0) ? (
-                <p className="text-slate-400 py-2">Available Mon - Sat (09:00 AM - 07:00 PM)</p>
-              ) : (
-                provider.availability.map((av) => (
-                  <div key={av.id} className="py-2.5 flex items-center justify-between">
+              {(() => {
+                const weeklyList = normalizeWeeklyAvailability(provider).filter((a) => a.isAvailable !== false);
+                if (weeklyList.length === 0) {
+                  return <p className="text-slate-400 py-2">Available on request (09:00 AM - 06:00 PM)</p>;
+                }
+                return weeklyList.map((av) => (
+                  <div key={av.id || av.dayOfWeek} className="py-2.5 flex items-center justify-between">
                     <span className="font-medium text-slate-700">{daysMap[av.dayOfWeek]}</span>
                     <span className="font-semibold text-slate-900">
                       {av.startTime} - {av.endTime}
                     </span>
                   </div>
-                ))
-              )}
+                ));
+              })()}
             </div>
           </div>
 

@@ -9,6 +9,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  document.documentElement.classList.remove('dark');
+  delete document.documentElement.dataset.theme;
+  document.documentElement.style.colorScheme = '';
 });
 
 // jsdom lacks scrollTo / matchMedia used by some components.

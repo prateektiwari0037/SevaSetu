@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  availabilitySummary,
   buildSlotsForDate,
   filterBookings,
   formatAddress,
@@ -55,6 +56,20 @@ describe('time slots', () => {
     expect(slots.find((s) => s.label.startsWith('12:00')).available).toBe(false);
     expect(slots.find((s) => s.label.startsWith('04:00')).available).toBe(true);
   });
+
+  it('normalizes Mongoose object availability.weeklySchedule without crashing', () => {
+    const mongooseProvider = {
+      availability: {
+        weeklySchedule: [
+          { day: 'MONDAY', isWorking: true, startTime: '09:00', endTime: '18:00' },
+          { day: 'SUNDAY', isWorking: false, startTime: '09:00', endTime: '18:00' },
+        ],
+      },
+    };
+    expect(availabilitySummary(mongooseProvider)).toBe('Mon · 09:00–18:00');
+    const sundaySlots = buildSlotsForDate(mongooseProvider, '2026-11-22', new Date('2026-11-19T08:00:00'));
+    expect(sundaySlots.every((s) => !s.available)).toBe(true);
+  });
 });
 
 describe('pricing and payment', () => {
@@ -67,6 +82,9 @@ describe('pricing and payment', () => {
   it('labels cash payments as Cash on Service and derives read-only status', () => {
     expect(paymentMethodLabel('CASH')).toBe('Cash on Service');
     expect(paymentMethodLabel('CASH_ON_SERVICE')).toBe('Cash on Service');
+    expect(paymentMethodLabel('UPI')).toBe('UPI');
+    expect(paymentMethodLabel('QR')).toBe('QR Code');
+    expect(paymentMethodLabel('NETBANKING')).toBe('Netbanking');
     expect(paymentStatusOf({ status: 'COMPLETED', isPaid: true })).toBe('PAID');
     expect(paymentStatusOf({ status: 'PENDING' })).toBe('PENDING');
     expect(paymentStatusOf({ status: 'CANCELLED' })).toBe('NOT_APPLICABLE');

@@ -75,8 +75,14 @@ app.use((req, res, next) => {
   next();
 });
 
-// Static file serving for uploads
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Public static file serving (private KYC files live in /uploads/private and require authenticated access)
+app.use('/uploads/public', express.static(path.join(__dirname, '../uploads/public')));
+app.use('/uploads', (req, res, next) => {
+  if (req.path.startsWith('/private')) {
+    return errorResponse(res, 'Private documents require authenticated access', 403);
+  }
+  return express.static(path.join(__dirname, '../uploads'))(req, res, next);
+});
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

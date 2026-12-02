@@ -15,6 +15,7 @@ import {
   verifyEmail,
   resendVerification,
   me,
+  googleAuth,
 } from './auth.controller.js';
 import { authenticate } from '../../middleware/auth.js';
 
@@ -53,6 +54,7 @@ router.post('/register', authLimiter, registerUnified);
 
 // Authentication & Session
 router.post('/login', authLimiter, login);
+router.post('/google', authLimiter, googleAuth);
 router.post('/refresh', refresh);
 router.post('/logout', logout);
 router.post('/logout-all', authenticate, logoutAll);

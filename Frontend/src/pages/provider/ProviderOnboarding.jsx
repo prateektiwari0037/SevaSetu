@@ -229,7 +229,7 @@ export default function ProviderOnboarding() {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Full Name <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label={"Full Name"}
                   type="text"
                   name="fullName"
                   value={formData.fullName}
@@ -244,7 +244,7 @@ export default function ProviderOnboarding() {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Mobile Number
                 </label>
-                <input
+                <input aria-label={"Mobile Number"}
                   type="text"
                   value={formData.phone}
                   disabled
@@ -254,7 +254,7 @@ export default function ProviderOnboarding() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">Email Address</label>
-                <input
+                <input aria-label={"Email Address"}
                   type="email"
                   value={formData.email}
                   disabled
@@ -264,7 +264,7 @@ export default function ProviderOnboarding() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">Profile Photo URL</label>
-                <input
+                <input aria-label={"Profile Photo URL"}
                   type="text"
                   name="avatarUrl"
                   value={formData.avatarUrl}
@@ -279,7 +279,7 @@ export default function ProviderOnboarding() {
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 Professional Bio & Service Description <span className="text-red-500">*</span>
               </label>
-              <textarea
+              <textarea aria-label={"Professional Bio & Service Description"}
                 rows={3}
                 name="bio"
                 value={formData.bio}
@@ -312,7 +312,7 @@ export default function ProviderOnboarding() {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Primary Approved Service Category <span className="text-red-500">*</span>
                 </label>
-                <select
+                <select aria-label={"Primary Approved Service Category"}
                   name="primaryCategory"
                   value={formData.primaryCategory}
                   onChange={(e) => {
@@ -332,7 +332,7 @@ export default function ProviderOnboarding() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-xs text-slate-400 mt-1">
                   Providers must choose from platform-approved categories.
                 </p>
               </div>
@@ -341,7 +341,7 @@ export default function ProviderOnboarding() {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Years of Experience <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label={"Years of Experience"}
                   type="number"
                   min="0"
                   max="50"
@@ -359,7 +359,7 @@ export default function ProviderOnboarding() {
                 Technical Skills & Specializations
               </label>
               <div className="flex gap-2 mb-3">
-                <input
+                <input aria-label={"Technical Skills & Specializations"}
                   type="text"
                   value={newSkill}
                   onChange={(e) => setNewSkill(e.target.value)}
@@ -425,7 +425,7 @@ export default function ProviderOnboarding() {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Base City <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label={"Base City"}
                   type="text"
                   name="city"
                   value={formData.city}
@@ -438,7 +438,7 @@ export default function ProviderOnboarding() {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Base Area / Locality <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label={"Base Area / Locality"}
                   type="text"
                   name="area"
                   value={formData.area}
@@ -451,7 +451,7 @@ export default function ProviderOnboarding() {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Primary PIN Code <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label={"Primary PIN Code"}
                   type="text"
                   name="servicePincode"
                   value={formData.servicePincode}
@@ -467,14 +467,14 @@ export default function ProviderOnboarding() {
                 Additional Service Coverage Areas
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
-                <input
+                <input aria-label={"Additional Service Coverage Areas"}
                   type="text"
                   value={newPincode}
                   onChange={(e) => setNewPincode(e.target.value)}
                   placeholder="PIN Code (e.g. 400069)"
                   className="px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
-                <input
+                <input aria-label={"Additional Service Coverage Areas"}
                   type="text"
                   value={newArea}
                   onChange={(e) => setNewArea(e.target.value)}
@@ -516,7 +516,7 @@ export default function ProviderOnboarding() {
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold text-slate-800 block">Available for Immediate Service Orders</span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   Toggle on to receive instant booking notifications in your coverage areas
                 </span>
               </div>

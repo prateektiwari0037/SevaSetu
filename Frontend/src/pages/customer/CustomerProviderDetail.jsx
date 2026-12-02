@@ -15,8 +15,10 @@ import {
 } from '../../components/ui';
 import { ProviderAvatar } from '../../components/customer/ProviderCard';
 import FavoriteButton from '../../components/customer/FavoriteButton';
+import VerificationBadge from '../../components/common/VerificationBadge';
 import useAsync from '../../hooks/useAsync';
 import { useLanguage } from '../../context/LanguageContext';
+import { useLocationContext } from '../../context/LocationContext';
 import { providerApi } from '../../services/customerApi';
 import {
   availabilitySummary,
@@ -24,6 +26,7 @@ import {
   formatDate,
   getId,
   isProviderVerified,
+  normalizeWeeklyAvailability,
   providerCategories,
   providerName,
   providerRating,
@@ -36,11 +39,20 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 export default function CustomerProviderDetail() {
   const { id } = useParams();
   const { t } = useLanguage();
-  const { data: provider, loading, error, reload } = useAsync(() => providerApi.get(id), [id]);
+  const { location } = useLocationContext();
+  const { data: provider, loading, error, reload } = useAsync(
+    () =>
+      providerApi.get(id, {
+        ...(location?.latitude !== undefined && location?.latitude !== null && location?.longitude !== undefined && location?.longitude !== null
+          ? { latitude: location.latitude, longitude: location.longitude }
+          : {}),
+      }),
+    [id, location?.latitude, location?.longitude]
+  );
 
   const back = (
-    <Link to="/customer/providers" className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-primary-700">
-      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> {t('providersTitle')}
+    <Link to="/customer/services" className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-primary-700">
+      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> {t('servicesTitle')}
     </Link>
   );
 
@@ -65,8 +77,8 @@ export default function CustomerProviderDetail() {
   const pid = getId(provider);
   const services = (provider.services || []).filter((ps) => ps.service && ps.isActive !== false);
   const reviews = provider.reviews || [];
-  const verified = isProviderVerified(provider);
-  const weekly = [...(provider.availability || [])].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
+  const verified = isProviderVerified(provider) && provider.isEligibleForBooking !== false;
+  const weekly = [...normalizeWeeklyAvailability(provider)].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
 
   return (
     <div className="space-y-6">
@@ -89,12 +101,11 @@ export default function CustomerProviderDetail() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <RatingStars value={providerRating(provider)} count={providerReviewCount(provider)} size="lg" />
-              {verified ? (
-                <Badge tone="green" icon={BadgeCheck}>
-                  {t('verified')}
+              <VerificationBadge verificationStatus={provider.verificationStatus} showSubtext size="lg" />
+              {provider.distanceFormatted && (
+                <Badge tone="blue" icon={MapPin}>
+                  {provider.distanceFormatted}
                 </Badge>
-              ) : (
-                <Badge>{t('notVerified')}</Badge>
               )}
               {provider.isAvailable === false && <Badge tone="amber">Currently unavailable</Badge>}
             </div>
@@ -110,7 +121,7 @@ export default function CustomerProviderDetail() {
               <div className="flex items-start gap-2">
                 <Briefcase className="w-4 h-4 text-slate-400 mt-0.5" aria-hidden="true" />
                 <div>
-                  <dt className="text-[11px] uppercase font-semibold text-slate-400">{t('cExperience')}</dt>
+                  <dt className="text-xs uppercase font-semibold text-slate-400">{t('cExperience')}</dt>
                   <dd className="font-medium text-slate-800">
                     {provider.experienceYears ?? 0} {t('years')}
                   </dd>
@@ -119,14 +130,14 @@ export default function CustomerProviderDetail() {
               <div className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-slate-400 mt-0.5" aria-hidden="true" />
                 <div>
-                  <dt className="text-[11px] uppercase font-semibold text-slate-400">{t('serviceArea')}</dt>
+                  <dt className="text-xs uppercase font-semibold text-slate-400">{t('serviceArea')}</dt>
                   <dd className="font-medium text-slate-800">{providerServiceArea(provider)}</dd>
                 </div>
               </div>
               <div className="flex items-start gap-2">
                 <CalendarClock className="w-4 h-4 text-slate-400 mt-0.5" aria-hidden="true" />
                 <div>
-                  <dt className="text-[11px] uppercase font-semibold text-slate-400">{t('availability')}</dt>
+                  <dt className="text-xs uppercase font-semibold text-slate-400">{t('availability')}</dt>
                   <dd className="font-medium text-slate-800">{availabilitySummary(provider)}</dd>
                 </div>
               </div>
@@ -187,7 +198,7 @@ export default function CustomerProviderDetail() {
                   <Card className="p-4">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-semibold text-slate-800">{r.customer?.fullName || 'Customer'}</p>
-                      <span className="text-[11px] text-slate-400">{formatDate(r.createdAt)}</span>
+                      <span className="text-xs text-slate-400">{formatDate(r.createdAt)}</span>
                     </div>
                     <RatingStars value={r.rating} />
                     {r.comment && <p className="text-sm text-slate-600 mt-1">{r.comment}</p>}

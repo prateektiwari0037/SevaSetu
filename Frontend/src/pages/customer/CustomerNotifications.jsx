@@ -126,12 +126,12 @@ export default function CustomerNotifications() {
                       </div>
                       <p className="text-xs text-slate-600 mt-0.5">{n.message}</p>
                       <div className="flex flex-wrap items-center gap-3 mt-1.5">
-                        <span className="text-[11px] text-slate-400">{formatDateTime(n.createdAt)}</span>
+                        <span className="text-xs text-slate-400">{formatDateTime(n.createdAt)}</span>
                         {n.link && n.link.startsWith('/customer') && (
                           <Link
                             to={n.link}
                             onClick={() => !n.isRead && markRead(n)}
-                            className="text-[11px] font-semibold text-primary-700 hover:underline"
+                            className="text-xs font-semibold text-primary-700 hover:underline"
                           >
                             {n.type === 'BOOKING' ? t('viewBooking') : t('cViewDetails')}
                           </Link>

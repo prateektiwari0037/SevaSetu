@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import dns from 'node:dns';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -7,8 +8,22 @@ const __dirname = path.dirname(__filename);
 
 let memoryServer = null;
 
+function maskMongoUri(uri = '') {
+  return String(uri).replace(/(\/\/)([^:@\s]+):([^@\s]+)@/, '$1***:***@');
+}
+
+function isDnsSrvFailure(error) {
+  const msg = String(error?.message || '');
+  const code = String(error?.code || '');
+  return (
+    /querySrv|queryTxt|EAI_AGAIN|ENOTFOUND/i.test(msg) ||
+    ['ECONNREFUSED', 'ETIMEOUT', 'ESERVFAIL', 'ENOTFOUND', 'EAI_AGAIN'].includes(code)
+  );
+}
+
 export async function connectDB(uri = process.env.MONGODB_URI) {
   const mongoUri = uri || 'mongodb://127.0.0.1:27017/sevasetu';
+  const safeUri = maskMongoUri(mongoUri);
 
   try {
     // Attempt standard connection
@@ -16,13 +31,30 @@ export async function connectDB(uri = process.env.MONGODB_URI) {
       serverSelectionTimeoutMS: 10000,
       autoIndex: true,
     });
-    console.log(`✅ MongoDB connected successfully to ${mongoUri}`);
+    console.log(`✅ MongoDB connected successfully to ${safeUri}`);
     return mongoose.connection;
   } catch (error) {
-    console.warn(`⚠️ Could not connect to primary MongoDB at ${mongoUri}: ${error.message}`);
+    // On some local/ISP Windows setups Node's default DNS (e.g. 127.0.0.1) refuses SRV lookups;
+    // retry once with public DNS resolvers when connecting via mongodb+srv://.
+    if (mongoUri.startsWith('mongodb+srv://') && isDnsSrvFailure(error)) {
+      try {
+        console.warn(`⚠️ Primary DNS SRV lookup failed for ${safeUri}; retrying with public DNS fallback...`);
+        dns.setServers(['8.8.8.8', '1.1.1.1']);
+        await mongoose.connect(mongoUri, {
+          serverSelectionTimeoutMS: 10000,
+          autoIndex: true,
+        });
+        console.log(`✅ MongoDB connected successfully to ${safeUri}`);
+        return mongoose.connection;
+      } catch (retryError) {
+        console.warn(`⚠️ Could not connect to primary MongoDB at ${safeUri}: ${retryError.message}`);
+      }
+    } else {
+      console.warn(`⚠️ Could not connect to primary MongoDB at ${safeUri}: ${error.message}`);
+    }
 
-    // If in development or test, try in-memory fallback
-    if (process.env.NODE_ENV !== 'production') {
+    // If in development or test, try in-memory fallback when no explicit Atlas URI is configured
+    if (process.env.NODE_ENV !== 'production' && !mongoUri.startsWith('mongodb+srv://')) {
       try {
         console.log('🔄 Attempting development in-memory MongoDB fallback...');
         // Point download cache to local workspace directory so it works within sandbox permissions

@@ -92,8 +92,57 @@ export const providerOffersService = (provider, serviceId) =>
   (provider?.services || []).some((ps) => ps?.serviceId === serviceId || getId(ps?.service) === serviceId);
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_NAME_TO_DOW = {
+  SUNDAY: 0,
+  MONDAY: 1,
+  TUESDAY: 2,
+  WEDNESDAY: 3,
+  THURSDAY: 4,
+  FRIDAY: 5,
+  SATURDAY: 6,
+};
+
+/**
+ * Normalizes both Prisma-style array availability and Mongoose object `{ weeklySchedule: [...] }`
+ * into a safe array of `{ dayOfWeek, isAvailable, startTime, endTime }` entries.
+ */
+export const normalizeWeeklyAvailability = (providerOrAvailability) => {
+  const raw =
+    providerOrAvailability && 'availability' in providerOrAvailability
+      ? providerOrAvailability.availability
+      : providerOrAvailability;
+
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray(raw?.weeklySchedule)
+    ? raw.weeklySchedule
+    : [];
+
+  return list
+    .map((entry) => {
+      if (!entry || typeof entry !== 'object') return null;
+      const dow =
+        entry.dayOfWeek !== undefined && entry.dayOfWeek !== null
+          ? Number(entry.dayOfWeek)
+          : DAY_NAME_TO_DOW[String(entry.day || '').toUpperCase()];
+      if (!Number.isInteger(dow) || dow < 0 || dow > 6) return null;
+      const isAvail =
+        entry.isAvailable !== undefined
+          ? entry.isAvailable !== false
+          : entry.isWorking !== false;
+      return {
+        ...entry,
+        dayOfWeek: dow,
+        isAvailable: isAvail,
+        startTime: entry.startTime || '09:00',
+        endTime: entry.endTime || '18:00',
+      };
+    })
+    .filter(Boolean);
+};
+
 export const availabilitySummary = (p) => {
-  const days = (p?.availability || []).filter((a) => a?.isAvailable !== false);
+  const days = normalizeWeeklyAvailability(p).filter((a) => a.isAvailable !== false);
   if (!days.length) return p?.isAvailable === false ? 'Currently unavailable' : 'Available on request';
   const sorted = [...days].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
   const first = sorted[0];
@@ -136,7 +185,7 @@ export const buildSlotsForDate = (provider, dateStr, now = new Date()) => {
   if (!dateStr) return [];
   const date = new Date(`${dateStr}T00:00:00`);
   const dow = date.getDay();
-  const weekly = provider?.availability || [];
+  const weekly = normalizeWeeklyAvailability(provider);
   const today = weekly.find((a) => a.dayOfWeek === dow);
   const isToday = toDateInputValue(now) === dateStr;
   const nowHour = now.getHours() + now.getMinutes() / 60;
@@ -203,6 +252,9 @@ export const filterBookings = (bookings, bucket, now = new Date()) => {
 
 export const paymentMethodLabel = (m) => {
   if (!m || m === 'CASH' || m === 'CASH_ON_SERVICE' || m === 'PAY_LATER') return 'Cash on Service';
+  if (m === 'UPI') return 'UPI';
+  if (m === 'QR') return 'QR Code';
+  if (m === 'NETBANKING') return 'Netbanking';
   return m;
 };
 

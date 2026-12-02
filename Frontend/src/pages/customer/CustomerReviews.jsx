@@ -91,7 +91,7 @@ export default function CustomerReviews() {
                           <p className="text-sm font-bold text-slate-900">{r.booking?.service?.name || 'Service'}</p>
                           <p className="text-xs text-slate-500">{r.provider ? providerName(r.provider) : ''}</p>
                         </div>
-                        <span className="text-[11px] text-slate-400">{formatDate(r.createdAt)}</span>
+                        <span className="text-xs text-slate-400">{formatDate(r.createdAt)}</span>
                       </div>
                       <RatingStars value={r.rating} />
                       {r.comment && <p className="text-sm text-slate-700 mt-1">{r.comment}</p>}

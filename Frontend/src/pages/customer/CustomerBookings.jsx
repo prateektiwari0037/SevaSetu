@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { CalendarCheck, Plus } from 'lucide-react';
-import { PageHeader, Tabs, LoadingList, ErrorState, EmptyState, LinkButton, Pagination } from '../../components/ui';
+import { Alert, Button, PageHeader, Tabs, LoadingList, ErrorState, EmptyState, LinkButton, Pagination } from '../../components/ui';
 import BookingCard from '../../components/customer/BookingCard';
 import useAsync from '../../hooks/useAsync';
 import useUrlFilters from '../../hooks/useUrlFilters';
@@ -21,9 +21,40 @@ const PAGE_SIZE = 10;
 export default function CustomerBookings() {
   const { t } = useLanguage();
   const [filters, setFilters] = useUrlFilters({ tab: 'upcoming', page: 1 });
-  const { data, loading, error, reload } = useAsync(() => bookingApi.mine(), [], { initialData: [] });
+  const { data, setData, loading, error, reload } = useAsync(() => bookingApi.mine(), [], { initialData: [] });
+
+  // Silently sync booking status changes (ongoing / completed) in real time
+  useEffect(() => {
+    let active = true;
+    const silentRefresh = async () => {
+      try {
+        const latest = await bookingApi.mine();
+        if (active && Array.isArray(latest)) {
+          setData(latest);
+        }
+      } catch {
+        // ignore background refresh error
+      }
+    };
+    const timer = setInterval(silentRefresh, 10000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') silentRefresh();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [setData]);
 
   const bookings = data || [];
+  const activeCount = useMemo(() => filterBookings(bookings, 'active').length, [bookings]);
+  const inProgressCount = useMemo(() => bookings.filter((b) => b.status === 'IN_PROGRESS').length, [bookings]);
+  const completedCount = useMemo(() => filterBookings(bookings, 'completed').length, [bookings]);
+
   const tabs = useMemo(
     () =>
       TAB_KEYS.map(([key, labelKey]) => ({
@@ -39,6 +70,13 @@ export default function CustomerBookings() {
     if (filters.tab === 'upcoming') {
       return [...list].sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
     }
+    if (filters.tab === 'completed') {
+      return [...list].sort(
+        (a, b) =>
+          new Date(b.updatedAt || b.completedAt || b.bookingDate) -
+          new Date(a.updatedAt || a.completedAt || a.bookingDate)
+      );
+    }
     return list;
   }, [bookings, filters.tab]);
   const paged = paginate(visible, filters.page, PAGE_SIZE);
@@ -53,6 +91,19 @@ export default function CustomerBookings() {
           </LinkButton>
         }
       />
+      {!loading && inProgressCount > 0 && filters.tab !== 'active' && filters.tab !== 'all' && (
+        <Alert
+          tone="info"
+          title={`${inProgressCount} booking${inProgressCount === 1 ? ' is' : 's are'} currently in progress`}
+          action={
+            <Button size="sm" onClick={() => setFilters({ tab: 'active' })}>
+              View Active
+            </Button>
+          }
+        >
+          Your ongoing service booking is saved under Active &amp; All Bookings.
+        </Alert>
+      )}
       <Tabs
         tabs={tabs}
         active={filters.tab}
@@ -66,12 +117,37 @@ export default function CustomerBookings() {
         ) : error ? (
           <ErrorState error={error} onRetry={reload} title="Could not load your bookings" />
         ) : paged.items.length === 0 ? (
-          <EmptyState
-            icon={CalendarCheck}
-            title={t('noBookings')}
-            description="When you book a service it will appear here."
-            action={<LinkButton to="/customer/services">{t('servicesTitle')}</LinkButton>}
-          />
+          bookings.length > 0 ? (
+            <EmptyState
+              icon={CalendarCheck}
+              title={`No bookings in "${t(TAB_KEYS.find(([k]) => k === filters.tab)?.[1] || 'tabAll')}"`}
+              description={`You have ${activeCount} ongoing/active and ${completedCount} completed booking(s) saved in My Bookings.`}
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  {activeCount > 0 && (
+                    <Button size="sm" onClick={() => setFilters({ tab: 'active' })}>
+                      View Ongoing ({activeCount})
+                    </Button>
+                  )}
+                  {completedCount > 0 && (
+                    <Button size="sm" variant="secondary" onClick={() => setFilters({ tab: 'completed' })}>
+                      View Completed ({completedCount})
+                    </Button>
+                  )}
+                  <Button size="sm" variant="secondary" onClick={() => setFilters({ tab: 'all' })}>
+                    View All ({bookings.length})
+                  </Button>
+                </div>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={CalendarCheck}
+              title={t('noBookings')}
+              description="When you book a service it will appear here."
+              action={<LinkButton to="/customer/services">{t('servicesTitle')}</LinkButton>}
+            />
+          )
         ) : (
           <>
             <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">

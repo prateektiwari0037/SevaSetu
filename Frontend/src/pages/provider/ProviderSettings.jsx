@@ -100,8 +100,8 @@ export default function ProviderSettings() {
 
         <form onSubmit={handleChangePassword} className="space-y-3 text-xs">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Current Password *</label>
-            <input
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Current Password *</label>
+            <input aria-label={"Current Password"}
               type="password"
               required
               value={oldPassword}
@@ -112,8 +112,8 @@ export default function ProviderSettings() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">New Password *</label>
-              <input
+              <label className="block text-sm font-semibold text-slate-700 mb-2">New Password *</label>
+              <input aria-label={"New Password"}
                 type="password"
                 required
                 minLength={6}
@@ -123,8 +123,8 @@ export default function ProviderSettings() {
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Confirm New Password *</label>
-              <input
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Confirm New Password *</label>
+              <input aria-label={"Confirm New Password"}
                 type="password"
                 required
                 minLength={6}

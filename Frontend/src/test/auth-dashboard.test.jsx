@@ -67,7 +67,7 @@ describe('registration and login', () => {
     const user = userEvent.setup();
     renderApp('/customer/bookings');
     await waitFor(() => expect(currentLocation()).toMatch(/^\/login\?redirect=/));
-    await user.type(screen.getByLabelText(/email address/i), 'asha@example.com');
+    await user.type(await screen.findByLabelText(/email address/i), 'asha@example.com');
     await user.type(screen.getByLabelText(/^password/i), 'Secret@123');
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
     await waitFor(() => expect(currentLocation()).toBe('/customer/bookings'));
