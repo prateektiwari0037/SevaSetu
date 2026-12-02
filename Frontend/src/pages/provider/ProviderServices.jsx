@@ -1,9 +1,11 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Trash2, Edit2, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import api from '../../services/api';
 
 export default function ProviderServices() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [myServices, setMyServices] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -12,6 +14,7 @@ export default function ProviderServices() {
       const res = await api.get('/providers/services/my');
       setMyServices(res.data || []);
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchServices });
       console.error('Failed to load services:', err);
     } finally {
       setLoading(false);
@@ -32,6 +35,8 @@ export default function ProviderServices() {
     }
   };
 
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -43,7 +48,7 @@ export default function ProviderServices() {
         </div>
         <Link
           to="/provider/services/add"
-          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center space-x-1"
+          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-xs transition flex items-center space-x-1"
         >
           <Plus className="w-4 h-4" />
           <span>Add New Service</span>
@@ -58,7 +63,7 @@ export default function ProviderServices() {
           <p className="text-xs text-slate-400">Add services to start appearing in search results.</p>
           <Link
             to="/provider/services/add"
-            className="inline-block mt-2 px-4 py-2 bg-primary-600 text-white font-bold text-xs rounded-xl shadow-xs"
+            className="inline-block mt-2 px-4 py-2 bg-primary-600 text-white font-semibold text-sm rounded-xl shadow-xs"
           >
             Add Service
           </Link>
@@ -71,7 +76,7 @@ export default function ProviderServices() {
               className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between"
             >
               <div>
-                <span className="text-[10px] font-bold uppercase text-primary-700 bg-primary-50 px-2 py-0.5 rounded">
+                <span className="text-xs font-bold uppercase text-primary-700 bg-primary-50 px-2 py-0.5 rounded">
                   {ps.service?.category?.name}
                 </span>
                 <h4 className="font-bold text-slate-900 text-sm mt-1">{ps.service?.name}</h4>
@@ -82,7 +87,7 @@ export default function ProviderServices() {
 
               <div className="flex items-center space-x-4">
                 <div className="text-right">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Your Rate</span>
+                  <span className="text-xs font-bold text-slate-400 uppercase block">Your Rate</span>
                   <span className="text-base font-extrabold text-slate-900">
                     ₹{ps.customPrice || ps.service?.basePrice}
                   </span>

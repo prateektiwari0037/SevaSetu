@@ -48,14 +48,14 @@ export const ToastProvider = ({ children }) => {
             <div
               key={t.id}
               role={t.tone === 'error' ? 'alert' : 'status'}
-              className={`pointer-events-auto flex items-start gap-2 p-3 rounded-xl border shadow-lg text-sm ${tone.cls}`}
+              className={`animate-[page-enter_250ms_ease-out] pointer-events-auto flex items-start gap-2 p-3 rounded-xl border shadow-lg text-sm ${tone.cls}`}
             >
               <Icon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
               <span className="flex-1">{t.message}</span>
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
-                className="p-0.5 rounded hover:bg-black/5"
+                className="min-w-8 min-h-8 flex items-center justify-center rounded hover:bg-black/5"
                 aria-label="Dismiss notification"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />

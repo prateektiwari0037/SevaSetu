@@ -4,6 +4,7 @@ import {
   getUsers,
   updateUserStatus,
   getProviders,
+  reviewProviderDocument,
   approveProvider,
   rejectProvider,
   verifyProvider,
@@ -20,6 +21,7 @@ import {
 } from './admin.controller.js';
 import {
   getComplaints,
+  getComplaintById,
   updateComplaintStatus,
   addComplaintMessage,
 } from '../complaints/complaints.controller.js';
@@ -47,6 +49,7 @@ router.patch('/users/:id/status', updateUserStatus);
 
 // 3. Provider Management & KYC
 router.get('/providers', getProviders);
+router.patch('/providers/:id/documents/:docId/review', reviewProviderDocument);
 router.post('/providers/:id/approve', approveProvider);
 router.post('/providers/:id/reject', rejectProvider);
 router.patch('/providers/:id/verify', verifyProvider); // Compatibility alias
@@ -63,6 +66,7 @@ router.get('/bookings', getAdminBookings);
 
 // 6. Complaints Resolution Desk
 router.get('/complaints', getComplaints);
+router.get('/complaints/:id', getComplaintById);
 router.patch('/complaints/:id', updateComplaintStatus);
 router.patch('/complaints/:id/status', updateComplaintStatus); // Compatibility alias
 router.post('/complaints/:id/messages', addComplaintMessage);

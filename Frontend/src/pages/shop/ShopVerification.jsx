@@ -1,8 +1,10 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Store, CheckCircle2, AlertCircle, FileText, Clock, Building2, UploadCloud } from 'lucide-react';
 import api from '../../services/api';
 
 export default function ShopVerification() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [shop, setShop] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -25,6 +27,7 @@ export default function ShopVerification() {
       setPincode(data.pincode || '');
       setCity(data.city || '');
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchProfile });
       console.error('Failed to load shop verification:', err);
     } finally {
       setLoading(false);
@@ -56,6 +59,8 @@ export default function ShopVerification() {
       setSaving(false);
     }
   };
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   if (loading) {
     return <div className="text-center py-20 text-xs text-slate-400">Loading shop verification details...</div>;
@@ -118,7 +123,7 @@ export default function ShopVerification() {
             <div className="flex items-center space-x-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Merchant Status</span>
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${
                   status === 'APPROVED'
                     ? 'bg-emerald-100 text-emerald-800'
                     : status === 'REJECTED'
@@ -178,7 +183,7 @@ export default function ShopVerification() {
             </li>
           </ul>
 
-          <div className="p-3.5 bg-slate-50 rounded-2xl text-[11px] text-slate-500 leading-relaxed border border-slate-200/60">
+          <div className="p-3.5 bg-slate-50 rounded-2xl text-xs text-slate-500 leading-relaxed border border-slate-200/60">
             <strong>Need assistance?</strong> Contact our merchant support desk at <span className="font-semibold text-slate-700">partners@sevasetu.com</span>.
           </div>
         </div>
@@ -195,14 +200,14 @@ export default function ShopVerification() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Storefront Banner / Shop Photo URL
               </label>
-              <input
+              <input aria-label={"Storefront Banner / Shop Photo URL"}
                 type="url"
                 value={bannerUrl}
                 onChange={(e) => setBannerUrl(e.target.value)}
                 placeholder="https://images.unsplash.com/... or uploaded photo link"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
               />
-              <p className="text-[10px] text-slate-400 mt-1">
+              <p className="text-xs text-slate-400 mt-1">
                 A clear storefront picture showing your signboard helps nearby customers recognize your shop.
               </p>
             </div>
@@ -211,12 +216,12 @@ export default function ShopVerification() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Physical Shop Address
               </label>
-              <textarea
+              <textarea aria-label={"Physical Shop Address"}
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 rows={2}
                 required
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
             </div>
 
@@ -225,25 +230,25 @@ export default function ShopVerification() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   City / Town
                 </label>
-                <input
+                <input aria-label={"City / Town"}
                   type="text"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   required
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Pincode
                 </label>
-                <input
+                <input aria-label={"Pincode"}
                   type="text"
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value)}
                   required
                   pattern="[0-9]{6}"
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
               </div>
             </div>

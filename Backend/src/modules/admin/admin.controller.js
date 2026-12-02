@@ -24,8 +24,14 @@ import { logAuditEvent } from '../../utils/auditLogger.js';
  */
 export const getDashboardStats = async (req, res, next) => {
   try {
+    const activeProviderUsers = await User.find({ role: 'PROVIDER', accountStatus: 'ACTIVE' })
+      .select('_id')
+      .lean();
+    const activeProviderUserIds = activeProviderUsers.map((u) => u._id);
+
     const [
       totalCustomers,
+      activeCustomers,
       totalProviders,
       verifiedProviders,
       pendingVerifications,
@@ -43,8 +49,12 @@ export const getDashboardStats = async (req, res, next) => {
       recentBookings,
     ] = await Promise.all([
       User.countDocuments({ role: 'CUSTOMER' }),
+      User.countDocuments({ role: 'CUSTOMER', accountStatus: 'ACTIVE' }),
       ProviderProfile.countDocuments(),
-      ProviderProfile.countDocuments({ verificationStatus: 'APPROVED' }),
+      ProviderProfile.countDocuments({
+        verificationStatus: 'APPROVED',
+        userId: { $in: activeProviderUserIds },
+      }),
       ProviderProfile.countDocuments({
         verificationStatus: { $in: ['PENDING', 'PENDING_VERIFICATION'] },
       }),
@@ -89,8 +99,10 @@ export const getDashboardStats = async (req, res, next) => {
 
     return successResponse(res, 'Admin dashboard metrics retrieved', {
       totalCustomers,
+      activeCustomers,
       totalProviders,
       verifiedProviders,
+      activeVerifiedProviders: verifiedProviders,
       pendingVerifications,
       totalShops,
       pendingShopApprovals,
@@ -224,15 +236,97 @@ export const updateUserStatus = async (req, res, next) => {
 };
 
 /**
+ * Normalize provider shape for Admin UI (attaches .user alias & clean document metadata)
+ */
+function formatAdminProvider(p) {
+  const obj = typeof p.toObject === 'function' ? p.toObject() : { ...p };
+  const rawUser = obj.userId && typeof obj.userId === 'object' ? obj.userId : obj.user;
+  const formattedUser = rawUser
+    ? {
+        ...rawUser,
+        id: (rawUser._id || rawUser.id)?.toString(),
+        phone: rawUser.phone || rawUser.mobile || '',
+        mobile: rawUser.mobile || rawUser.phone || '',
+      }
+    : null;
+  return {
+    ...obj,
+    id: (obj._id || obj.id)?.toString(),
+    user: formattedUser,
+    avatarUrl: obj.avatarUrl || formattedUser?.avatarUrl || null,
+    documents: (obj.documents || []).map((d) => ({
+      ...d,
+      id: (d._id || d.id)?.toString(),
+      documentType: d.documentType || d.docType || 'OTHER',
+      docType: d.documentType || d.docType || 'OTHER',
+      frontImageUrl: d.frontImageUrl || d.frontUrl || d.documentUrl || d.imageUrl || d.fileUrl || '',
+      backImageUrl: d.backImageUrl || d.backUrl || '',
+      documentUrl: d.documentUrl || d.frontImageUrl || d.frontUrl || d.imageUrl || d.fileUrl || '',
+      status: d.status || 'PENDING_REVIEW',
+    })),
+  };
+}
+
+/**
+ * Helper that uses a MongoDB transaction only when connected to a replica set or sharded cluster,
+ * and executes directly without a transaction on standalone MongoDB instances (or if retryable writes/sessions
+ * are unsupported).
+ */
+async function runWithOptionalTransaction(fn) {
+  const topologyType = mongoose.connection?.client?.topology?.description?.type;
+  const supportsTransactions =
+    topologyType === 'ReplicaSetWithPrimary' || topologyType === 'Sharded';
+
+  if (!supportsTransactions || typeof mongoose.startSession !== 'function') {
+    return await fn(null);
+  }
+
+  const session = await mongoose.startSession();
+  try {
+    session.startTransaction();
+    const result = await fn(session);
+    await session.commitTransaction();
+    return result;
+  } catch (err) {
+    try {
+      await session.abortTransaction();
+    } catch {}
+    const msg = err?.message || '';
+    if (
+      err?.code === 20 ||
+      /Transaction numbers are only allowed on a replica set|does not support retryable writes|retryWrites=false|replica set|sessions are not supported/i.test(msg)
+    ) {
+      return await fn(null);
+    }
+    throw err;
+  } finally {
+    await session.endSession();
+  }
+}
+
+/**
  * 4. GET /api/v1/admin/providers
  * List providers with KYC status and details
  */
 export const getProviders = async (req, res, next) => {
   try {
-    const { verificationStatus, search, page = 1, limit = 50 } = req.query;
+    const { verificationStatus, search, activeOnly, page = 1, limit = 50 } = req.query;
 
     const query = {};
-    if (verificationStatus) query.verificationStatus = verificationStatus.toUpperCase();
+    if (verificationStatus) {
+      const upper = verificationStatus.toUpperCase();
+      if (upper === 'PENDING') {
+        query.verificationStatus = { $in: ['PENDING', 'PENDING_REVIEW', 'PENDING_VERIFICATION'] };
+      } else {
+        query.verificationStatus = upper;
+      }
+    }
+    if (activeOnly === 'true') {
+      const activeUsers = await User.find({ role: 'PROVIDER', accountStatus: 'ACTIVE' })
+        .select('_id')
+        .lean();
+      query.userId = { $in: activeUsers.map((u) => u._id) };
+    }
     if (search) {
       query.$or = [
         { fullName: { $regex: search, $options: 'i' } },
@@ -249,16 +343,90 @@ export const getProviders = async (req, res, next) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(parseInt(limit))
-        .populate({ path: 'userId', select: 'fullName email mobile accountStatus avatarUrl' }),
+        .populate({ path: 'userId', select: 'fullName email mobile phone accountStatus avatarUrl' }),
       ProviderProfile.countDocuments(query),
     ]);
 
-    return successResponse(res, 'Providers retrieved', providers, 200, {
-      total,
-      page: parseInt(page),
-      limit: parseInt(limit),
-      totalPages: Math.ceil(total / parseInt(limit)),
-    });
+    return successResponse(
+      res,
+      'Providers retrieved',
+      providers.map(formatAdminProvider),
+      200,
+      {
+        total,
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalPages: Math.ceil(total / parseInt(limit)),
+      }
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * 4B. PATCH /api/v1/admin/providers/:id/documents/:docId/review
+ * Allows admin to review (APPROVED | REJECTED) an individual submitted KYC document.
+ */
+export const reviewProviderDocument = async (req, res, next) => {
+  try {
+    const { id, docId } = req.params;
+    const { status, rejectionReason = '' } = req.body;
+    const normalizedStatus = String(status || '').toUpperCase();
+
+    if (!['APPROVED', 'REJECTED'].includes(normalizedStatus)) {
+      return errorResponse(res, 'Document review status must be APPROVED or REJECTED', 400);
+    }
+
+    if (normalizedStatus === 'REJECTED' && !String(rejectionReason).trim()) {
+      return errorResponse(res, 'A rejection reason is required when rejecting a document', 400);
+    }
+
+    const provider = await ProviderProfile.findById(id).populate('userId');
+    if (!provider) return errorResponse(res, 'Provider profile not found', 404);
+
+    const doc =
+      provider.documents.id(docId) ||
+      provider.documents.find((d) => d._id?.toString() === docId);
+
+    if (!doc) return errorResponse(res, 'Document record not found', 404);
+
+    const adminId = req.user._id || req.user.id;
+    doc.status = normalizedStatus;
+    doc.verified = normalizedStatus === 'APPROVED';
+    doc.rejectionReason = normalizedStatus === 'REJECTED' ? String(rejectionReason).trim() : '';
+    doc.reviewedBy = adminId;
+    doc.reviewedAt = new Date();
+
+    if (normalizedStatus === 'REJECTED') {
+      provider.verificationStatus = 'REJECTED';
+      provider.rejectionReason = `Document ${doc.documentType} rejected: ${doc.rejectionReason}`;
+    }
+
+    await provider.save();
+
+    if (normalizedStatus === 'REJECTED' && provider.userId?._id) {
+      await Notification.create({
+        userId: provider.userId._id,
+        title: `Document Rejected: ${doc.documentType}`,
+        message: `Your ${doc.documentType} was rejected: ${doc.rejectionReason}. Please re-upload and resubmit.`,
+        type: 'VERIFICATION',
+        link: '/provider/verification',
+      });
+    }
+
+    await logAuditEvent(
+      req,
+      normalizedStatus === 'APPROVED' ? 'ADMIN_APPROVE_PROVIDER_DOCUMENT' : 'ADMIN_REJECT_PROVIDER_DOCUMENT',
+      { providerId: id, docId, documentType: doc.documentType, status: normalizedStatus, rejectionReason },
+      adminId
+    );
+
+    return successResponse(
+      res,
+      `Document ${doc.documentType} marked as ${normalizedStatus}`,
+      formatAdminProvider(provider)
+    );
   } catch (error) {
     next(error);
   }
@@ -266,31 +434,84 @@ export const getProviders = async (req, res, next) => {
 
 /**
  * 5. POST /api/v1/admin/providers/:id/approve
+ * Enforces mandatory profile photo + 3 approved documents + transactional approval & user activation.
  */
 export const approveProvider = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { notes = 'All submitted documents verified.' } = req.body;
+    const { notes = 'All submitted documents and profile photograph verified.' } = req.body;
+    const adminId = req.user._id || req.user.id;
 
-    const provider = await ProviderProfile.findByIdAndUpdate(
-      id,
-      {
-        verificationStatus: 'APPROVED',
-        verificationNotes: notes,
-        rejectionReason: null,
-      },
-      { new: true }
-    ).populate('userId');
+    const existingProvider = await ProviderProfile.findById(id).populate('userId');
+    if (!existingProvider) return errorResponse(res, 'Provider profile not found', 404);
 
-    if (!provider) return errorResponse(res, 'Provider profile not found', 404);
+    // 1. Mandatory profile photograph check
+    const hasPhoto = Boolean(existingProvider.avatarUrl || existingProvider.userId?.avatarUrl);
+    if (!hasPhoto) {
+      return errorResponse(
+        res,
+        'Cannot approve provider: original profile photograph has not been uploaded.',
+        400
+      );
+    }
 
-    if (provider.userId?._id) {
-      await User.findByIdAndUpdate(provider.userId._id, { emailVerified: true });
+    // 2. Minimum 3 distinct documents check
+    const docs = existingProvider.documents || [];
+    const distinctDocTypes = new Set(docs.map((d) => (d.documentType || d.docType || '').toUpperCase()).filter(Boolean));
+    if (distinctDocTypes.size < 3 || docs.length < 3) {
+      return errorResponse(
+        res,
+        `Cannot approve provider: at least 3 distinct identity documents are required (found ${distinctDocTypes.size}).`,
+        400
+      );
+    }
+
+    // 3. Block final approval if any submitted document is unreviewed or rejected
+    const unapprovedDocs = docs.filter((d) => d.status !== 'APPROVED');
+    if (unapprovedDocs.length > 0) {
+      const list = unapprovedDocs.map((d) => `${d.documentType || 'DOC'} (${d.status || 'PENDING'})`).join(', ');
+      return errorResponse(
+        res,
+        `All submitted documents must pass admin review before final provider approval. Unapproved: ${list}`,
+        400
+      );
+    }
+
+    const resolvedAvatarUrl = existingProvider.avatarUrl || existingProvider.userId?.avatarUrl || '';
+    const updatedProvider = await runWithOptionalTransaction(async (session) => {
+      const opts = session ? { new: true, session } : { new: true };
+      const p = await ProviderProfile.findByIdAndUpdate(
+        id,
+        {
+          $set: {
+            verificationStatus: 'APPROVED',
+            verificationNotes: notes,
+            rejectionReason: '',
+            verifiedAt: new Date(),
+            verifiedByAdminId: adminId,
+            ...(resolvedAvatarUrl ? { avatarUrl: resolvedAvatarUrl } : {}),
+          },
+        },
+        opts
+      ).populate('userId');
+
+      if (p?.userId?._id) {
+        await User.findByIdAndUpdate(
+          p.userId._id,
+          { $set: { accountStatus: 'ACTIVE', emailVerified: true } },
+          session ? { session } : {}
+        );
+        p.userId.accountStatus = 'ACTIVE';
+      }
+      return p;
+    });
+
+    if (updatedProvider?.userId?._id) {
       await Notification.create({
-        userId: provider.userId._id,
-        title: 'Provider Account Verified',
-        message: 'Congratulations! Your SevaSetu provider account has been approved. You are now live to accept customer bookings.',
-        type: 'SYSTEM',
+        userId: updatedProvider.userId._id,
+        title: 'Provider Account Verified & Activated',
+        message: 'Congratulations! All documents and your photo passed admin review. Your dashboard and bookings are now active.',
+        type: 'VERIFICATION',
         link: '/provider/dashboard',
       });
     }
@@ -298,11 +519,15 @@ export const approveProvider = async (req, res, next) => {
     await logAuditEvent(
       req,
       'ADMIN_APPROVE_PROVIDER',
-      { providerId: id, notes },
-      req.user._id || req.user.id
+      { providerId: id, notes, verifiedAt: updatedProvider?.verifiedAt },
+      adminId
     );
 
-    return successResponse(res, 'Provider successfully approved and verified', provider);
+    return successResponse(
+      res,
+      'Provider successfully approved and activated',
+      formatAdminProvider(updatedProvider)
+    );
   } catch (error) {
     next(error);
   }
@@ -332,11 +557,15 @@ export const rejectProvider = async (req, res, next) => {
     if (!provider) return errorResponse(res, 'Provider profile not found', 404);
 
     if (provider.userId?._id) {
+      // Keep provider account restricted from operational dashboard
+      if (provider.userId.accountStatus === 'ACTIVE') {
+        await User.findByIdAndUpdate(provider.userId._id, { accountStatus: 'PENDING_VERIFICATION' });
+      }
       await Notification.create({
         userId: provider.userId._id,
         title: 'Verification Not Approved',
         message: `Your provider verification could not be approved. Reason: ${rejectionReason.trim()}`,
-        type: 'SYSTEM',
+        type: 'VERIFICATION',
         link: '/provider/verification',
       });
     }
@@ -348,7 +577,7 @@ export const rejectProvider = async (req, res, next) => {
       req.user._id || req.user.id
     );
 
-    return successResponse(res, 'Provider verification marked as rejected', provider);
+    return successResponse(res, 'Provider verification marked as rejected', formatAdminProvider(provider));
   } catch (error) {
     next(error);
   }
@@ -370,8 +599,11 @@ export const verifyProvider = async (req, res, next) => {
       req.params.id,
       { verificationStatus: 'SUSPENDED' },
       { new: true }
-    );
-    return successResponse(res, 'Provider suspended', provider);
+    ).populate('userId');
+    if (provider?.userId?._id) {
+      await User.findByIdAndUpdate(provider.userId._id, { accountStatus: 'SUSPENDED' });
+    }
+    return successResponse(res, 'Provider suspended', formatAdminProvider(provider));
   } else {
     return errorResponse(res, 'Invalid status for verification', 400);
   }
@@ -385,19 +617,19 @@ export const getPendingVerifications = async (req, res, next) => {
   try {
     const [pendingProviders, pendingShops] = await Promise.all([
       ProviderProfile.find({
-        verificationStatus: { $in: ['PENDING', 'PENDING_VERIFICATION'] },
+        verificationStatus: { $in: ['PENDING', 'PENDING_REVIEW', 'PENDING_VERIFICATION'] },
       })
         .sort({ createdAt: -1 })
-        .populate({ path: 'userId', select: 'fullName email mobile avatarUrl' }),
+        .populate({ path: 'userId', select: 'fullName email mobile phone avatarUrl accountStatus' }),
       ShopProfile.find({
-        verificationStatus: { $in: ['PENDING', 'PENDING_VERIFICATION'] },
+        verificationStatus: { $in: ['PENDING', 'PENDING_REVIEW', 'PENDING_VERIFICATION'] },
       })
         .sort({ createdAt: -1 })
-        .populate({ path: 'userId', select: 'fullName email mobile avatarUrl' }),
+        .populate({ path: 'userId', select: 'fullName email mobile phone avatarUrl accountStatus' }),
     ]);
 
     return successResponse(res, 'Pending verifications retrieved', {
-      providers: pendingProviders,
+      providers: pendingProviders.map(formatAdminProvider),
       shops: pendingShops,
     });
   } catch (error) {

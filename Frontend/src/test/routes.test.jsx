@@ -25,7 +25,7 @@ describe('protected customer routes', () => {
   it('redirects unauthenticated visitors to login with a return path', async () => {
     renderApp('/customer/bookings?tab=completed');
     await waitFor(() => expect(currentLocation()).toBe('/login?redirect=%2Fcustomer%2Fbookings%3Ftab%3Dcompleted'));
-    expect(screen.getByRole('heading', { name: /sign in to your account/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /sign in to your account/i })).toBeInTheDocument();
   });
 
   it('shows Forbidden to a logged-in provider', async () => {
@@ -58,7 +58,6 @@ describe('customer navigation', () => {
 
   const expected = [
     ['Browse Services', '/customer/services', /browse services/i],
-    ['Find Providers', '/customer/providers', /find providers/i],
     ['My Bookings', '/customer/bookings', /my bookings/i],
     ['Favorites', '/customer/favorites', /favorite providers/i],
     ['My Reviews', '/customer/reviews', /my reviews/i],
@@ -69,6 +68,12 @@ describe('customer navigation', () => {
     ['Profile', '/customer/profile', /my profile/i],
     ['Settings', '/customer/settings', /account settings/i],
   ];
+
+  it('does not show Find Providers option in customer dashboard sidebar', async () => {
+    renderApp('/customer/dashboard');
+    const nav = await screen.findByRole('navigation', { name: /dashboard navigation/i });
+    expect(within(nav).queryByRole('link', { name: /find providers/i })).not.toBeInTheDocument();
+  });
 
   it.each(expected)('sidebar link "%s" opens %s', async (label, path, heading) => {
     const user = userEvent.setup();

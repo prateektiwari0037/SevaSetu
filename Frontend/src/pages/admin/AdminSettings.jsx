@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import {
   Sliders,
@@ -13,6 +14,7 @@ import {
 import api from '../../services/api';
 
 export default function AdminSettings() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState(null);
@@ -32,11 +34,12 @@ export default function AdminSettings() {
         platformCommissionPct: settingsMap.platformCommissionPct || '10',
         emergencyRadiusKm: settingsMap.emergencyRadiusKm || '15',
         standardWarrantyDays: settingsMap.standardWarrantyDays || '30',
-        emergencyHotline: settingsMap.emergencyHotline || '+91 1800 123 4567',
+        emergencyHotline: settingsMap.emergencyHotline || '',
         supportEmail: settingsMap.supportEmail || 'support@sevasetu.com',
         maintenanceMode: settingsMap.maintenanceMode || 'false',
       });
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchSettings });
       console.error('Failed to load settings:', err);
     } finally {
       setLoading(false);
@@ -97,6 +100,8 @@ export default function AdminSettings() {
     }
   };
 
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+
   if (loading) {
     return <div className="p-12 text-center text-xs text-slate-400">Loading platform settings...</div>;
   }
@@ -152,13 +157,13 @@ export default function AdminSettings() {
                 Platform Commission Fee (%)
               </label>
               <div className="flex gap-2">
-                <input
+                <input aria-label={"Platform Commission Fee (%)"}
                   type="number"
                   min="0"
                   max="50"
                   value={settings.platformCommissionPct}
                   onChange={(e) => handleChange('platformCommissionPct', e.target.value)}
-                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
                 <button
                   onClick={() =>
@@ -170,7 +175,7 @@ export default function AdminSettings() {
                   Save
                 </button>
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">
+              <p className="text-xs text-slate-400 mt-1">
                 Standard platform commission deducted from completed service booking orders (current: 10%).
               </p>
             </div>
@@ -190,13 +195,13 @@ export default function AdminSettings() {
                 Emergency SOS Radius (km)
               </label>
               <div className="flex gap-2">
-                <input
+                <input aria-label={"Emergency SOS Radius (km)"}
                   type="number"
                   min="1"
                   max="100"
                   value={settings.emergencyRadiusKm}
                   onChange={(e) => handleChange('emergencyRadiusKm', e.target.value)}
-                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
                 <button
                   onClick={() =>
@@ -208,7 +213,7 @@ export default function AdminSettings() {
                   Save
                 </button>
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">
+              <p className="text-xs text-slate-400 mt-1">
                 Maximum distance threshold for broadcasting emergency repair notifications to nearby technicians.
               </p>
             </div>
@@ -218,13 +223,13 @@ export default function AdminSettings() {
                 Standard Warranty Period (Days)
               </label>
               <div className="flex gap-2">
-                <input
+                <input aria-label={"Standard Warranty Period (Days)"}
                   type="number"
                   min="0"
                   max="365"
                   value={settings.standardWarrantyDays}
                   onChange={(e) => handleChange('standardWarrantyDays', e.target.value)}
-                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
                 <button
                   onClick={() =>
@@ -239,7 +244,7 @@ export default function AdminSettings() {
                   Save
                 </button>
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">
+              <p className="text-xs text-slate-400 mt-1">
                 Default service warranty duration for free revisits on completed repairs.
               </p>
             </div>
@@ -259,11 +264,11 @@ export default function AdminSettings() {
                 Emergency 24x7 Helpline
               </label>
               <div className="flex gap-2">
-                <input
+                <input aria-label={"Emergency 24x7 Helpline"}
                   type="text"
                   value={settings.emergencyHotline}
                   onChange={(e) => handleChange('emergencyHotline', e.target.value)}
-                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
                 <button
                   onClick={() =>
@@ -282,11 +287,11 @@ export default function AdminSettings() {
                 Customer Support Email
               </label>
               <div className="flex gap-2">
-                <input
+                <input aria-label={"Customer Support Email"}
                   type="email"
                   value={settings.supportEmail}
                   onChange={(e) => handleChange('supportEmail', e.target.value)}
-                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="flex-1 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
                 <button
                   onClick={() =>

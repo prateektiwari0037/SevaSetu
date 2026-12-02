@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
@@ -13,6 +14,7 @@ import {
 import api from '../../services/api';
 
 export default function ShopDetail() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const { id } = useParams();
   const [shop, setShop] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -33,6 +35,7 @@ export default function ShopDetail() {
         const res = await api.get(`/shops/${id}`);
         setShop(res.data);
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchShop });
         console.error('Failed to load shop details:', err);
       } finally {
         setLoading(false);
@@ -65,6 +68,8 @@ export default function ShopDetail() {
       setSubmittingInquiry(false);
     }
   };
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   if (loading) {
     return (
@@ -129,7 +134,7 @@ export default function ShopDetail() {
           <p className="text-xs text-slate-500 font-medium">Looking for specific parts or bulk quote?</p>
           <a
             href="#inquiry-section"
-            className="block px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
+            className="block px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-xs transition"
           >
             Send Inquiry to Shop
           </a>
@@ -161,11 +166,11 @@ export default function ShopDetail() {
                 >
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase bg-slate-100 px-2 py-0.5 rounded">
+                      <span className="text-xs font-bold text-slate-500 uppercase bg-slate-100 px-2 py-0.5 rounded">
                         {item.category}
                       </span>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                           item.inStock
                             ? 'bg-emerald-50 text-emerald-700'
                             : 'bg-red-50 text-red-700'
@@ -184,7 +189,7 @@ export default function ShopDetail() {
                   <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between">
                     <div>
                       <span className="text-base font-extrabold text-slate-900">₹{item.price}</span>
-                      <span className="text-[10px] text-slate-400 ml-1">/ {item.unit}</span>
+                      <span className="text-xs text-slate-400 ml-1">/ {item.unit}</span>
                     </div>
                     <button
                       onClick={() => {
@@ -245,49 +250,49 @@ export default function ShopDetail() {
                 )}
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Your Full Name *</label>
-                  <input
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Your Full Name *</label>
+                  <input aria-label={"Your Full Name"}
                     type="text"
                     required
                     value={inquiryName}
                     onChange={(e) => setInquiryName(e.target.value)}
                     placeholder="e.g. Ramesh Kumar"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Mobile Number *</label>
-                  <input
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Mobile Number *</label>
+                  <input aria-label={"Mobile Number"}
                     type="tel"
                     required
                     value={inquiryPhone}
                     onChange={(e) => setInquiryPhone(e.target.value)}
                     placeholder="e.g. +91 9820011223"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Email (Optional)</label>
-                  <input
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Email (Optional)</label>
+                  <input aria-label={"Email (Optional)"}
                     type="email"
                     value={inquiryEmail}
                     onChange={(e) => setInquiryEmail(e.target.value)}
                     placeholder="e.g. ramesh@example.com"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Inquiry / Requirements *</label>
-                  <textarea
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Inquiry / Requirements *</label>
+                  <textarea aria-label={"Inquiry / Requirements"}
                     rows={3}
                     required
                     value={inquiryMessage}
                     onChange={(e) => setInquiryMessage(e.target.value)}
                     placeholder="Specify quantity, brand requirements, or ask for availability..."
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
 

@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import {
   FileText,
@@ -13,6 +14,7 @@ import {
 import api from '../../services/api';
 
 export default function AdminQuotations() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedRequest, setSelectedRequest] = useState(null);
@@ -23,6 +25,7 @@ export default function AdminQuotations() {
         const res = await api.get('/service-requests');
         setRequests(res.data);
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchRequests });
         console.error('Failed to load quotation requests:', err);
       } finally {
         setLoading(false);
@@ -30,6 +33,8 @@ export default function AdminQuotations() {
     };
     fetchRequests();
   }, []);
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   return (
     <div className="space-y-6">
@@ -54,7 +59,7 @@ export default function AdminQuotations() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-xs">
                   <th className="py-3.5 px-4">Request #</th>
                   <th className="py-3.5 px-4">Service Required</th>
                   <th className="py-3.5 px-4">Customer</th>
@@ -71,17 +76,17 @@ export default function AdminQuotations() {
                       <span className="font-mono font-bold text-slate-900">
                         #{r.requestNumber}
                       </span>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-xs text-slate-400">
                         {new Date(r.createdAt).toLocaleDateString('en-IN')}
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-bold text-slate-800">{r.title}</div>
-                      <div className="text-[11px] text-slate-400">{r.service?.name}</div>
+                      <div className="text-xs text-slate-400">{r.service?.name}</div>
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-medium text-slate-800">{r.customer?.fullName}</div>
-                      <div className="text-[11px] text-slate-400">{r.pincode}</div>
+                      <div className="text-xs text-slate-400">{r.pincode}</div>
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="font-bold text-slate-900">
@@ -89,13 +94,13 @@ export default function AdminQuotations() {
                       </span>
                     </td>
                     <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-50 text-primary-700">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-primary-50 text-primary-700">
                         {r.quotations?.length || 0} Quotes
                       </span>
                     </td>
                     <td className="py-3.5 px-4">
                       <span
-                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
                           r.status === 'CONFIRMED'
                             ? 'bg-emerald-100 text-emerald-800'
                             : r.status === 'CLOSED'
@@ -137,7 +142,7 @@ export default function AdminQuotations() {
                 </span>
               </div>
               <span
-                className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
                   selectedRequest.status === 'CONFIRMED'
                     ? 'bg-emerald-100 text-emerald-800'
                     : 'bg-blue-100 text-blue-800'
@@ -177,7 +182,7 @@ export default function AdminQuotations() {
                             {q.provider?.fullName || 'Technician'}
                           </span>
                           <span
-                            className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                            className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${
                               q.status === 'SELECTED'
                                 ? 'bg-emerald-200 text-emerald-900'
                                 : 'bg-slate-200 text-slate-700'
@@ -186,15 +191,15 @@ export default function AdminQuotations() {
                             {q.status}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{q.comments || 'No extra notes'}</p>
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-xs text-slate-500 mt-0.5">{q.comments || 'No extra notes'}</p>
+                        <p className="text-xs text-slate-400">
                           Est. Duration: {q.estimatedDurationHours} hrs
                         </p>
                       </div>
 
                       <div className="text-right shrink-0">
                         <span className="text-base font-bold text-slate-900">₹{q.quotedAmount}</span>
-                        <span className="text-[10px] text-slate-400 block">Non-negotiable</span>
+                        <span className="text-xs text-slate-400 block">Non-negotiable</span>
                       </div>
                     </div>
                   ))}

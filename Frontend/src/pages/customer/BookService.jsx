@@ -32,7 +32,9 @@ import {
 } from '../../components/ui';
 import AddressForm from '../../components/customer/AddressForm';
 import { ProviderAvatar } from '../../components/customer/ProviderCard';
+import VerificationBadge from '../../components/common/VerificationBadge';
 import useAsync from '../../hooks/useAsync';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
 import { addressApi, bookingApi, catalogApi, providerApi } from '../../services/customerApi';
@@ -42,6 +44,7 @@ import {
   formatCurrency,
   formatDate,
   getId,
+  isProviderVerified,
   providerName,
   providerRating,
   providerReviewCount,
@@ -64,7 +67,7 @@ function Stepper({ current, t }) {
         return (
           <li key={key} aria-current={state === 'current' ? 'step' : undefined} className="min-w-0">
             <div className={`h-1.5 rounded-full ${state === 'todo' ? 'bg-slate-200' : 'bg-primary-500'}`} />
-            <p className={`mt-1.5 text-[11px] font-semibold truncate ${state === 'todo' ? 'text-slate-400' : 'text-slate-800'}`}>
+            <p className={`mt-1.5 text-xs font-semibold truncate ${state === 'todo' ? 'text-slate-400' : 'text-slate-800'}`}>
               <span className="sr-only">Step {i + 1}: </span>
               {t(key)}
               {state === 'done' && <span className="sr-only"> (completed)</span>}
@@ -82,7 +85,13 @@ function ServicePicker() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState('');
+  const presetProviderId = searchParams.get('providerId') || '';
   const services = useAsync(() => catalogApi.services(), [], { initialData: [] });
+  const chosenProviderReq = useAsync(
+    () => (presetProviderId ? providerApi.get(presetProviderId) : Promise.resolve(null)),
+    [presetProviderId],
+    { initialData: null }
+  );
 
   const legacyServiceId = searchParams.get('serviceId');
   useEffect(() => {
@@ -92,13 +101,58 @@ function ServicePicker() {
     }
   }, [legacyServiceId, navigate, searchParams]);
 
-  const filtered = (services.data || []).filter((s) =>
+  const chosenProvider = chosenProviderReq.data;
+  const baseServices = useMemo(() => {
+    const providerOffered = (chosenProvider?.services || [])
+      .map((ps) => {
+        if (!ps?.service && !ps?.serviceId) return null;
+        return {
+          ...(ps.service || {}),
+          id: getId(ps.service) || ps.serviceId,
+          name: ps.service?.name || ps.serviceName || 'Service',
+          basePrice: ps.customPrice ?? ps.fixedPrice ?? ps.service?.basePrice,
+        };
+      })
+      .filter((s) => s && getId(s));
+
+    if (presetProviderId && providerOffered.length > 0) {
+      return providerOffered;
+    }
+    return services.data || [];
+  }, [chosenProvider, presetProviderId, services.data]);
+
+  const filtered = baseServices.filter((s) =>
     `${s.name} ${s.category?.name || ''}`.toLowerCase().includes(query.trim().toLowerCase())
   );
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('bookAService')} description={t('selectService')} />
+      <PageHeader
+        title={t('bookAService')}
+        description={
+          chosenProvider
+            ? `Choose a service to book with ${providerName(chosenProvider)}.`
+            : t('selectService')
+        }
+      />
+      {presetProviderId && chosenProvider && (
+        <Card className="p-4 flex flex-wrap items-center justify-between gap-3 bg-primary-50/40 border-primary-200">
+          <div className="flex items-center gap-3 min-w-0">
+            <ProviderAvatar provider={chosenProvider} />
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase text-primary-700">Selected Provider</p>
+              <p className="text-sm font-bold text-slate-900 truncate">{providerName(chosenProvider)}</p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                <VerificationBadge verificationStatus={chosenProvider.verificationStatus} />
+                <RatingStars value={providerRating(chosenProvider)} count={providerReviewCount(chosenProvider)} />
+              </div>
+            </div>
+          </div>
+          <Link to="/customer/services" className="text-xs font-semibold text-primary-700 hover:underline">
+            Change provider
+          </Link>
+        </Card>
+      )}
       <div className="relative">
         <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
         <label htmlFor="service-picker-search" className="sr-only">
@@ -113,7 +167,7 @@ function ServicePicker() {
           className="w-full pl-9 pr-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
       </div>
-      {services.loading ? (
+      {services.loading || (presetProviderId && chosenProviderReq.loading) ? (
         <LoadingGrid label="Loading services…" />
       ) : services.error ? (
         <ErrorState error={services.error} onRetry={services.reload} />
@@ -124,7 +178,11 @@ function ServicePicker() {
           {filtered.map((s) => (
             <li key={getId(s)}>
               <Link
-                to={`/customer/book/${getId(s)}`}
+                to={
+                  presetProviderId
+                    ? `/customer/book/${getId(s)}?providerId=${presetProviderId}`
+                    : `/customer/book/${getId(s)}`
+                }
                 className="block h-full p-4 bg-white border border-slate-200 rounded-2xl hover:border-primary-400 hover:shadow-md transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
               >
                 <Badge tone="primary">{s.category?.name || 'General'}</Badge>
@@ -167,6 +225,7 @@ function SelectableCard({ selected, onSelect, name, value, children, disabled, l
 
 function BookingWizard({ serviceId }) {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -188,11 +247,44 @@ function BookingWizard({ serviceId }) {
   const [confirmed, setConfirmed] = useState(null);
   const [addressModal, setAddressModal] = useState(false);
 
-  const service = serviceReq.data;
-  const providerOptions = useMemo(
-    () => (service?.providerServices || []).filter((ps) => ps.provider),
-    [service]
+  // Full provider profile (for weekly availability + preset fallback if not listed in service.providerServices).
+  const providerProfile = useAsync(
+    () => (providerId ? providerApi.get(providerId) : Promise.resolve(null)),
+    [providerId]
   );
+
+  const service = serviceReq.data;
+  const providerOptions = useMemo(() => {
+    const fromService = (service?.providerServices || [])
+      .map((ps) => {
+        const prov = ps?.provider || (typeof ps?.providerId === 'object' ? ps.providerId : null);
+        return prov ? { ...ps, provider: prov, customPrice: ps.customPrice ?? ps.fixedPrice } : null;
+      })
+      .filter(Boolean);
+
+    if (
+      presetProviderId &&
+      providerProfile.data &&
+      isProviderVerified(providerProfile.data) &&
+      providerProfile.data.isEligibleForBooking !== false &&
+      !fromService.some((ps) => getId(ps.provider) === presetProviderId)
+    ) {
+      const matchedOffered = (providerProfile.data.services || []).find(
+        (ps) => ps?.serviceId === serviceId || getId(ps?.service) === serviceId
+      );
+      return [
+        {
+          id: `preset-${presetProviderId}`,
+          provider: providerProfile.data,
+          customPrice: matchedOffered?.customPrice ?? matchedOffered?.fixedPrice ?? service?.basePrice,
+        },
+        ...fromService,
+      ];
+    }
+
+    return fromService;
+  }, [service, serviceId, presetProviderId, providerProfile.data]);
+
   const selectedPS = providerOptions.find((ps) => getId(ps.provider) === providerId);
   const selectedProvider = selectedPS?.provider || null;
   const price = selectedPS?.customPrice ?? service?.basePrice ?? 0;
@@ -206,18 +298,13 @@ function BookingWizard({ serviceId }) {
     }
   }, [addresses, addressId]);
 
-  // Drop a preset provider that is not eligible for this service.
+  // Drop a preset provider only once provider profile & service checks confirm they are ineligible.
   useEffect(() => {
-    if (service && providerId && !providerOptions.some((ps) => getId(ps.provider) === providerId)) {
+    if (!service || !providerId || providerProfile.loading) return;
+    if (!providerOptions.some((ps) => getId(ps.provider) === providerId)) {
       setProviderId('');
     }
-  }, [service, providerOptions, providerId]);
-
-  // Full provider profile (for weekly availability) + availability endpoint, if any.
-  const providerProfile = useAsync(
-    () => (providerId ? providerApi.get(providerId) : Promise.resolve(null)),
-    [providerId]
-  );
+  }, [service, providerOptions, providerId, providerProfile.loading]);
   const slotReq = useAsync(
     async () => {
       if (!date) return [];
@@ -277,9 +364,15 @@ function BookingWizard({ serviceId }) {
     setSubmitting(true);
     setSubmitError(null);
     try {
+      const customerPhone = user?.mobile || user?.phone || '';
+      const realProviderServiceId =
+        selectedPS && !String(getId(selectedPS)).startsWith('preset-') ? selectedPS._id : undefined;
+
       const booking = await bookingApi.create({
         serviceId: getId(service),
         ...(providerId ? { providerId } : {}),
+        ...(realProviderServiceId ? { providerServiceId: realProviderServiceId } : {}),
+        ...(customerPhone ? { contactPhone: customerPhone } : {}),
         bookingType: 'NORMAL',
         problemDescription: problem.trim(),
         bookingDate: date,
@@ -351,12 +444,23 @@ function BookingWizard({ serviceId }) {
             Booking <span className="font-mono font-semibold text-slate-700">#{confirmed.bookingNumber || bid}</span> is{' '}
             {confirmed.status === 'PENDING' || !confirmed.status ? 'awaiting provider confirmation' : confirmed.status.toLowerCase()}.
           </p>
+          <p className="text-xs text-slate-500 mt-1">
+            Once accepted, you will see the accepted status and provider contact details in My Bookings.
+          </p>
         </div>
         <dl className="text-sm text-left bg-slate-50 rounded-xl p-4 space-y-1.5">
           <div className="flex justify-between gap-3">
             <dt className="text-slate-500">Service</dt>
             <dd className="font-semibold text-slate-800 text-right">{service.name}</dd>
           </div>
+          {(confirmed.provider || selectedProvider) && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">Provider</dt>
+              <dd className="font-semibold text-slate-800 text-right">
+                {providerName(confirmed.provider || selectedProvider)}
+              </dd>
+            </div>
+          )}
           <div className="flex justify-between gap-3">
             <dt className="text-slate-500">When</dt>
             <dd className="font-semibold text-slate-800 text-right">

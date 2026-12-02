@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
 
 export function Card({ as: Tag = 'div', className = '', children, ...rest }) {
   return (
-    <Tag className={`bg-white rounded-2xl border border-slate-200/80 shadow-sm ${className}`} {...rest}>
+    <Tag className={`ui-card bg-white rounded-card border border-slate-200 shadow-sm ${className}`} {...rest}>
       {children}
     </Tag>
   );
@@ -13,7 +13,8 @@ const BADGE_TONES = {
   green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   amber: 'bg-amber-50 text-amber-700 border-amber-200',
   blue: 'bg-sky-50 text-sky-700 border-sky-200',
-  indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  indigo: 'bg-primary-50 text-primary-700 border-primary-200',
+  coral: 'bg-coral-50 text-coral-700 border-coral-200',
   red: 'bg-red-50 text-red-700 border-red-200',
   slate: 'bg-slate-100 text-slate-600 border-slate-200',
   primary: 'bg-primary-50 text-primary-700 border-primary-200',
@@ -22,7 +23,7 @@ const BADGE_TONES = {
 export function Badge({ tone = 'slate', icon: Icon, className = '', children }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md border ${
+      className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md border ${
         BADGE_TONES[tone] || BADGE_TONES.slate
       } ${className}`}
     >
@@ -34,10 +35,10 @@ export function Badge({ tone = 'slate', icon: Icon, className = '', children }) 
 
 export function PageHeader({ title, description, actions, backLink }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6">
+    <div className="page-header flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-7">
       <div className="min-w-0">
         {backLink}
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">{title}</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">{title}</h1>
         {description && <p className="text-sm text-slate-500 mt-1">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2 shrink-0">{actions}</div>}
@@ -78,7 +79,7 @@ export function Tabs({ tabs, active, onChange, label = 'Tabs', idPrefix = 'tab' 
             {tab.label}
             {tab.count !== undefined && (
               <span
-                className={`ml-1.5 px-1.5 py-0.5 rounded-md text-[10px] ${
+                className={`ml-1.5 px-1.5 py-0.5 rounded-md text-xs ${
                   selected ? 'bg-white/20' : 'bg-slate-100 text-slate-500'
                 }`}
               >
@@ -143,7 +144,7 @@ export function RatingStars({ value = 0, count, size = 'sm' }) {
   const v = Math.round(Number(value) * 10) / 10;
   const px = size === 'lg' ? 'w-5 h-5' : 'w-3.5 h-3.5';
   return (
-    <span className="inline-flex items-center gap-1" aria-label={`Rated ${v || 0} out of 5`}>
+    <span className="inline-flex items-center gap-1" aria-label={v ? `Rated ${v} out of 5` : 'No ratings yet'}>
       <span className="inline-flex" aria-hidden="true">
         {[1, 2, 3, 4, 5].map((i) => (
           <Star key={i} className={`${px} ${i <= Math.round(v) ? 'text-amber-400 fill-amber-400' : 'text-slate-300'}`} />
@@ -192,7 +193,7 @@ export function RatingInput({ value, onChange, name = 'rating', label = 'Rating'
         ))}
         {value ? <span className="ml-2 text-xs font-medium text-slate-600">{labels[value - 1]}</span> : null}
       </div>
-      {error && <p className="mt-1 text-[11px] font-medium text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-xs font-medium text-red-600">{error}</p>}
     </fieldset>
   );
 }

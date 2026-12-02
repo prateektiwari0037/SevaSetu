@@ -1,8 +1,10 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { LifeBuoy, Phone, Mail, Clock, CheckCircle2 } from 'lucide-react';
 import api from '../../services/api';
 
 export default function ShopInquiries() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [inquiries, setInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -12,6 +14,7 @@ export default function ShopInquiries() {
         const res = await api.get('/shops/owner/inquiries');
         setInquiries(res.data || []);
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchInquiries });
         console.error('Failed to load inquiries:', err);
       } finally {
         setLoading(false);
@@ -19,6 +22,8 @@ export default function ShopInquiries() {
     };
     fetchInquiries();
   }, []);
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   return (
     <div className="space-y-6">
@@ -46,12 +51,12 @@ export default function ShopInquiries() {
                 <div>
                   <h4 className="font-bold text-slate-900 text-sm">{inq.customerName}</h4>
                   {inq.itemName && (
-                    <span className="text-[10px] font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded mt-1 inline-block">
+                    <span className="text-xs font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded mt-1 inline-block">
                       Item: {inq.itemName}
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
                   {inq.status}
                 </span>
               </div>
@@ -67,7 +72,7 @@ export default function ShopInquiries() {
                 >
                   <Phone className="w-3.5 h-3.5 mr-1" /> Call: {inq.customerPhone}
                 </a>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-xs text-slate-400">
                   {new Date(inq.createdAt).toLocaleDateString()}
                 </span>
               </div>

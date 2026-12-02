@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import {
   CalendarCheck,
@@ -19,6 +20,7 @@ import {
 import api from '../../services/api';
 
 export default function AdminBookings() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -36,6 +38,7 @@ export default function AdminBookings() {
       const res = await api.get('/admin/bookings', { params }).catch(() => api.get('/bookings', { params }));
       setBookings(Array.isArray(res.data) ? res.data : Array.isArray(res.data?.items) ? res.data.items : []);
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchBookings });
       console.error('Failed to load bookings:', err);
     } finally {
       setLoading(false);
@@ -57,6 +60,8 @@ export default function AdminBookings() {
       b.serviceAddress?.toLowerCase().includes(q)
     );
   });
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   return (
     <div className="space-y-6">
@@ -90,14 +95,16 @@ export default function AdminBookings() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by booking #, service, customer or technician name..."
-            className="w-full text-xs pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+            aria-label="Search bookings"
+            className="w-full text-xs pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
         </div>
 
         <select
+          aria-label="Booking status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+          className="text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500"
         >
           <option value="">All Statuses</option>
           <option value="PENDING">Pending Acceptance</option>
@@ -109,9 +116,10 @@ export default function AdminBookings() {
         </select>
 
         <select
+          aria-label="Booking type"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+          className="text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500"
         >
           <option value="">All Booking Types</option>
           <option value="NORMAL">Normal Booking</option>
@@ -129,7 +137,7 @@ export default function AdminBookings() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-xs">
                   <th className="py-3.5 px-4">Booking #</th>
                   <th className="py-3.5 px-4">Service</th>
                   <th className="py-3.5 px-4">Customer</th>
@@ -149,28 +157,28 @@ export default function AdminBookings() {
                           #{b.bookingNumber}
                         </span>
                         {b.bookingType === 'EMERGENCY' && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700">
+                          <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-red-100 text-red-700">
                             SOS
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-xs text-slate-400">
                         {new Date(b.createdAt).toLocaleDateString('en-IN')}
                       </span>
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-semibold text-slate-800">{b.service?.name}</div>
-                      <div className="text-[11px] text-slate-400">{b.service?.category?.name}</div>
+                      <div className="text-xs text-slate-400">{b.service?.category?.name}</div>
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-medium text-slate-800">{b.customer?.fullName}</div>
-                      <div className="text-[11px] text-slate-400">{b.addressPincode}</div>
+                      <div className="text-xs text-slate-400">{b.addressPincode}</div>
                     </td>
                     <td className="py-3.5 px-4">
                       {b.provider ? (
                         <div className="font-medium text-primary-600">{b.provider.fullName}</div>
                       ) : (
-                        <span className="text-[11px] text-amber-600 font-medium">Awaiting Provider</span>
+                        <span className="text-xs text-amber-600 font-medium">Awaiting Provider</span>
                       )}
                     </td>
                     <td className="py-3.5 px-4 text-slate-600">
@@ -180,21 +188,21 @@ export default function AdminBookings() {
                           month: 'short',
                         })}
                       </div>
-                      <div className="text-[11px] text-slate-400">{b.timeSlot || 'Anytime'}</div>
+                      <div className="text-xs text-slate-400">{b.timeSlot || 'Anytime'}</div>
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-bold text-slate-900">₹{b.totalAmount}</div>
-                      <div className="text-[10px] text-slate-400">{b.paymentStatus || 'PENDING'}</div>
+                      <div className="text-xs text-slate-400">{b.paymentStatus || 'PENDING'}</div>
                     </td>
                     <td className="py-3.5 px-4">
                       <span
-                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
                           b.status === 'COMPLETED'
                             ? 'bg-emerald-100 text-emerald-800'
                             : b.status === 'IN_PROGRESS'
                             ? 'bg-blue-100 text-blue-800'
                             : b.status === 'ACCEPTED'
-                            ? 'bg-purple-100 text-purple-800'
+                            ? 'bg-primary-100 text-primary-800'
                             : b.status === 'CANCELLED'
                             ? 'bg-red-100 text-red-800'
                             : 'bg-amber-100 text-amber-800'
@@ -234,7 +242,7 @@ export default function AdminBookings() {
                 </span>
               </div>
               <span
-                className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
                   selectedBooking.status === 'COMPLETED'
                     ? 'bg-emerald-100 text-emerald-800'
                     : 'bg-amber-100 text-amber-800'
@@ -246,21 +254,21 @@ export default function AdminBookings() {
 
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div className="p-3 bg-slate-50 rounded-2xl space-y-1">
-                <span className="font-bold text-slate-500 uppercase text-[10px] block">Customer</span>
+                <span className="font-bold text-slate-500 uppercase text-xs block">Customer</span>
                 <p className="font-bold text-slate-800">{selectedBooking.customer?.fullName}</p>
                 <p className="text-slate-500">{selectedBooking.serviceAddress}</p>
                 <p className="font-mono text-slate-400">Pincode: {selectedBooking.addressPincode}</p>
               </div>
 
               <div className="p-3 bg-slate-50 rounded-2xl space-y-1">
-                <span className="font-bold text-slate-500 uppercase text-[10px] block">Provider</span>
+                <span className="font-bold text-slate-500 uppercase text-xs block">Provider</span>
                 <p className="font-bold text-slate-800">
                   {selectedBooking.provider?.fullName || 'Unassigned'}
                 </p>
                 <p className="text-slate-500">
                   {selectedBooking.provider?.businessName || selectedBooking.service?.name}
                 </p>
-                <p className="text-slate-400">Rating: {selectedBooking.provider?.ratingAverage || '5.0'} ★</p>
+                <p className="text-slate-400">Rating: {selectedBooking.provider?.ratingAverage || 'New'} ★</p>
               </div>
             </div>
 
@@ -273,15 +281,15 @@ export default function AdminBookings() {
 
             <div className="grid grid-cols-3 gap-3 p-3 bg-slate-50 rounded-2xl text-xs text-center">
               <div>
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Type</span>
+                <span className="text-xs text-slate-400 uppercase font-bold block">Type</span>
                 <span className="font-bold text-slate-800">{selectedBooking.bookingType}</span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Total Fee</span>
+                <span className="text-xs text-slate-400 uppercase font-bold block">Total Fee</span>
                 <span className="font-bold text-emerald-600">₹{selectedBooking.totalAmount}</span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Payment</span>
+                <span className="text-xs text-slate-400 uppercase font-bold block">Payment</span>
                 <span className="font-bold text-slate-800">{selectedBooking.paymentStatus}</span>
               </div>
             </div>
@@ -293,7 +301,7 @@ export default function AdminBookings() {
                   <span className="font-bold text-emerald-900 block">
                     Active Warranty Certificate #{selectedBooking.warranty.certificateNumber}
                   </span>
-                  <span className="text-emerald-700 text-[11px]">
+                  <span className="text-emerald-700 text-xs">
                     Valid until {new Date(selectedBooking.warranty.validUntil).toLocaleDateString('en-IN')}
                   </span>
                 </div>

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, LifeBuoy, Mail, MapPin, Phone, ShieldCheck, Star, Wallet, XCircle } from 'lucide-react';
 import {
   Alert,
@@ -16,6 +16,7 @@ import {
 } from '../../components/ui';
 import BookingTimeline from '../../components/customer/BookingTimeline';
 import ReviewForm from '../../components/customer/ReviewForm';
+import VerificationBadge from '../../components/common/VerificationBadge';
 import { BookingStatusBadge, PaymentStatusBadge } from '../../components/customer/StatusBadge';
 import { ProviderAvatar } from '../../components/customer/ProviderCard';
 import useAsync from '../../hooks/useAsync';
@@ -56,6 +57,8 @@ function Section({ title, children, icon: Icon }) {
 
 export default function BookingDetails() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const shouldAutoRate = searchParams.get('rate') === '1';
   const { t } = useLanguage();
   const toast = useToast();
   const { data: booking, setData, loading, error, reload } = useAsync(() => bookingApi.get(id), [id]);
@@ -66,6 +69,12 @@ export default function BookingDetails() {
   const [cancelError, setCancelError] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [showReview, setShowReview] = useState(false);
+
+  useEffect(() => {
+    if (shouldAutoRate && booking?.status === 'COMPLETED' && !booking?.review) {
+      setShowReview(true);
+    }
+  }, [shouldAutoRate, booking?.status, booking?.review]);
 
   const back = (
     <Link to="/customer/bookings" className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-primary-700 mb-2">
@@ -98,6 +107,9 @@ export default function BookingDetails() {
 
   const bid = getId(booking);
   const provider = booking.provider;
+  const providerPhone = provider?.user?.phone || provider?.user?.mobile;
+  const providerEmail = provider?.user?.email;
+  const isAcceptedOrDone = ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED'].includes(booking.status);
   const paymentStatus = paymentStatusOf(booking);
   const canReview = booking.status === 'COMPLETED' && !booking.review && Boolean(booking.providerId || provider);
 
@@ -150,10 +162,16 @@ export default function BookingDetails() {
         </div>
       </div>
 
+      {booking.status === 'ACCEPTED' && provider && (
+        <Alert tone="success" title={`Request Accepted by ${providerName(provider)}`}>
+          Your booking has been accepted. You can now reach the provider using their contact details below.
+        </Alert>
+      )}
+
       {canReview && !showReview && (
         <Alert
           tone="success"
-          title="Service completed — how did it go?"
+          title="Service completed — Rate Your Provider"
           action={
             <Button size="sm" icon={Star} onClick={() => setShowReview(true)}>
               {t('leaveReview')}
@@ -164,9 +182,10 @@ export default function BookingDetails() {
         </Alert>
       )}
       {canReview && showReview && (
-        <Section title={t('leaveReview')} icon={Star}>
+        <Section title="Rate Your Provider" icon={Star}>
           <ReviewForm
             bookingId={bid}
+            direction="CUSTOMER_TO_PROVIDER"
             onCancel={() => setShowReview(false)}
             onSubmitted={(review) => {
               toast.success('Thank you! Your review was submitted.');
@@ -210,34 +229,36 @@ export default function BookingDetails() {
                     <Link to={`/customer/providers/${getId(provider)}`} className="text-sm font-bold text-slate-900 hover:text-primary-700">
                       {providerName(provider)}
                     </Link>
-                    {isProviderVerified(provider) && (
-                      <div>
-                        <Badge tone="green" icon={BadgeCheck}>
-                          {t('verified')}
-                        </Badge>
-                      </div>
-                    )}
+                    <div className="mt-1">
+                      <VerificationBadge verificationStatus={provider.verificationStatus} showSubtext />
+                    </div>
                   </div>
                 </div>
-                {['ACCEPTED', 'IN_PROGRESS', 'COMPLETED'].includes(booking.status) && provider.user && (
+                {isAcceptedOrDone ? (
                   <ul className="text-xs text-slate-600 space-y-1">
-                    {provider.user.phone && (
+                    {providerPhone ? (
                       <li className="flex items-center gap-1.5">
                         <Phone className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                        <a href={`tel:${provider.user.phone}`} className="hover:underline">
-                          {provider.user.phone}
+                        <a href={`tel:${providerPhone}`} className="hover:underline font-semibold text-primary-700">
+                          {providerPhone}
                         </a>
                       </li>
+                    ) : (
+                      <li className="text-slate-500">Phone number not listed</li>
                     )}
-                    {provider.user.email && (
+                    {providerEmail && (
                       <li className="flex items-center gap-1.5">
                         <Mail className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                        <a href={`mailto:${provider.user.email}`} className="hover:underline break-all">
-                          {provider.user.email}
+                        <a href={`mailto:${providerEmail}`} className="hover:underline break-all font-semibold text-primary-700">
+                          {providerEmail}
                         </a>
                       </li>
                     )}
                   </ul>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Provider contact details will appear once your request is accepted.
+                  </p>
                 )}
               </div>
             ) : (
@@ -267,7 +288,7 @@ export default function BookingDetails() {
                 </dd>
               </div>
             </dl>
-            <p className="text-[11px] text-slate-400 mt-3">
+            <p className="text-xs text-slate-400 mt-3">
               Price locked at booking time. Payment status is updated by the platform and cannot be changed here.
             </p>
           </Section>
@@ -283,7 +304,7 @@ export default function BookingDetails() {
             </Section>
           )}
 
-          <p className="text-[11px] text-slate-400 px-1">Booked on {formatDateTime(booking.createdAt)}</p>
+          <p className="text-xs text-slate-400 px-1">Booked on {formatDateTime(booking.createdAt)}</p>
         </div>
       </div>
 

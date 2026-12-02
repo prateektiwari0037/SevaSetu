@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import {
   Booking,
   CustomerProfile,
@@ -23,6 +24,86 @@ const ALLOWED_TRANSITIONS = {
   REJECTED: [],
   CANCELLED: [],
 };
+
+const ACCEPTED_CONTACT_STATUSES = new Set(['ACCEPTED', 'IN_PROGRESS', 'COMPLETED']);
+
+/**
+ * Formats a populated booking document for the requesting role.
+ * Provider contact details (phone/mobile/email) are revealed to customers only
+ * once the provider has accepted the booking request.
+ */
+export function formatBookingForRole(b, viewerRole = 'CUSTOMER') {
+  if (!b) return null;
+  const booking = { ...b };
+  const status = booking.status || booking.bookingStatus;
+  const showProviderContact =
+    viewerRole === 'ADMIN' || viewerRole === 'PROVIDER' || ACCEPTED_CONTACT_STATUSES.has(status);
+
+  let provider = null;
+  if (booking.providerId && typeof booking.providerId === 'object') {
+    const {
+      documents,
+      verifiedByAdminId,
+      verificationNotes,
+      rejectionReason,
+      permanentAddress,
+      ...provRest
+    } = booking.providerId;
+    const provUser = provRest.userId && typeof provRest.userId === 'object' ? provRest.userId : null;
+    provider = {
+      ...provRest,
+      id: provRest._id?.toString(),
+      avatarUrl: provRest.avatarUrl || provUser?.avatarUrl || null,
+      user: provUser
+        ? {
+            id: provUser._id?.toString(),
+            fullName: provUser.fullName,
+            avatarUrl: provUser.avatarUrl || provRest.avatarUrl || null,
+            accountStatus: provUser.accountStatus,
+            ...(showProviderContact
+              ? {
+                  email: provUser.email || '',
+                  mobile: provUser.mobile || '',
+                  phone: provUser.mobile || '',
+                }
+              : {}),
+          }
+        : null,
+    };
+  }
+
+  let customer = null;
+  if (booking.customerId && typeof booking.customerId === 'object') {
+    const cust = booking.customerId;
+    const custUser = cust.userId && typeof cust.userId === 'object' ? cust.userId : null;
+    const fallbackPhone = booking.addressSnapshot?.contactPhone || '';
+    customer = {
+      ...cust,
+      id: cust._id?.toString(),
+      user: custUser
+        ? {
+            id: custUser._id?.toString(),
+            fullName: custUser.fullName,
+            email: custUser.email || '',
+            mobile: custUser.mobile || fallbackPhone,
+            phone: custUser.mobile || fallbackPhone,
+            avatarUrl: custUser.avatarUrl || cust.avatarUrl || null,
+            accountStatus: custUser.accountStatus,
+          }
+        : null,
+    };
+  }
+
+  return {
+    ...booking,
+    id: booking._id?.toString() || booking.id,
+    service: booking.serviceId && typeof booking.serviceId === 'object'
+      ? { ...booking.serviceId, id: booking.serviceId._id?.toString() || booking.serviceId.id }
+      : booking.service || null,
+    provider,
+    customer,
+  };
+}
 
 /**
  * 1. CREATE BOOKING (Concurrency-Safe Slot Reservation)
@@ -210,10 +291,28 @@ export const createBooking = async (req, res, next) => {
 
     // Notify provider if directly assigned
     if (providerObj?.userId) {
-      await NotificationService.notifyBookingEvent('BOOKING_CREATED', newBooking);
+      await NotificationService.notifyBookingEvent('BOOKING_CREATED', {
+        ...newBooking.toObject(),
+        providerId: providerObj,
+        customerId: customer,
+      });
     }
 
-    return successResponse(res, 'Booking created successfully', newBooking, 201);
+    const responsePayload = {
+      ...newBooking.toObject(),
+      id: newBooking._id.toString(),
+      service: { ...service.toObject(), id: service._id.toString() },
+      provider: providerObj
+        ? {
+            id: providerObj._id.toString(),
+            fullName: providerObj.fullName,
+            businessName: providerObj.businessName,
+            verificationStatus: providerObj.verificationStatus,
+          }
+        : null,
+    };
+
+    return successResponse(res, 'Booking created successfully', responsePayload, 201);
   } catch (error) {
     if (error.code === 11000) {
       return errorResponse(
@@ -231,16 +330,26 @@ export const createBooking = async (req, res, next) => {
  */
 export const getBookings = async (req, res, next) => {
   try {
-    const { status, page = 1, limit = 20 } = req.query;
+    const { status, page = 1, limit = 100 } = req.query;
     const filter = {};
 
     if (req.user.role === 'CUSTOMER') {
       const customer = await CustomerProfile.findOne({ userId: req.user.id });
-      if (!customer) return successResponse(res, 'No bookings found', []);
+      if (!customer) {
+        return successResponse(res, 'No bookings found', {
+          bookings: [],
+          pagination: { page: 1, limit: parseInt(limit, 10) || 100, total: 0, pages: 0 },
+        });
+      }
       filter.customerId = customer._id;
     } else if (req.user.role === 'PROVIDER') {
       const provider = await ProviderProfile.findOne({ userId: req.user.id });
-      if (!provider) return successResponse(res, 'No bookings found', []);
+      if (!provider) {
+        return successResponse(res, 'No bookings found', {
+          bookings: [],
+          pagination: { page: 1, limit: parseInt(limit, 10) || 100, total: 0, pages: 0 },
+        });
+      }
       filter.providerId = provider._id;
     }
 
@@ -248,39 +357,54 @@ export const getBookings = async (req, res, next) => {
       filter.status = status;
     }
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 100));
+    const skip = (pageNum - 1) * limitNum;
     const bookings = await Booking.find(filter)
       .populate('serviceId', 'name basePrice durationMinutes imageUrl')
       .populate({
         path: 'providerId',
-        populate: { path: 'userId', select: 'fullName email phone avatarUrl' },
+        select: '-documents -verifiedByAdminId -verificationNotes -rejectionReason -permanentAddress',
+        populate: { path: 'userId', select: 'fullName email mobile avatarUrl accountStatus' },
       })
       .populate({
         path: 'customerId',
-        populate: { path: 'userId', select: 'fullName email phone avatarUrl' },
+        populate: { path: 'userId', select: 'fullName email mobile avatarUrl accountStatus' },
       })
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(parseInt(limit))
+      .limit(limitNum)
       .lean();
 
     const total = await Booking.countDocuments(filter);
 
-    const formatted = bookings.map((b) => ({
-      ...b,
-      id: b._id.toString(),
-      service: b.serviceId,
-      provider: b.providerId,
-      customer: b.customerId,
-    }));
+    const reviewByBookingId = new Map();
+    if (mongoose.connection.readyState === 1 && bookings.length > 0) {
+      const bookingIds = bookings.map((b) => b._id).filter(Boolean);
+      const reviews = await Review.find({
+        bookingId: { $in: bookingIds },
+        reviewDirection: { $in: ['CUSTOMER_TO_PROVIDER', null] },
+      }).lean();
+      for (const r of reviews) {
+        reviewByBookingId.set(r.bookingId.toString(), r);
+      }
+    }
+
+    const formatted = bookings.map((b) => {
+      const item = formatBookingForRole(b, req.user.role);
+      if (reviewByBookingId.has(item.id)) {
+        item.review = reviewByBookingId.get(item.id);
+      }
+      return item;
+    });
 
     return successResponse(res, 'Bookings retrieved', {
       bookings: formatted,
       pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: pageNum,
+        limit: limitNum,
         total,
-        pages: Math.ceil(total / parseInt(limit)),
+        pages: Math.ceil(total / limitNum),
       },
     });
   } catch (error) {
@@ -301,11 +425,12 @@ export const getBookingById = async (req, res, next) => {
         .populate('serviceId')
         .populate({
           path: 'providerId',
-          populate: { path: 'userId', select: 'fullName email phone avatarUrl' },
+          select: '-documents -verifiedByAdminId -verificationNotes -rejectionReason -permanentAddress',
+          populate: { path: 'userId', select: 'fullName email mobile avatarUrl accountStatus' },
         })
         .populate({
           path: 'customerId',
-          populate: { path: 'userId', select: 'fullName email phone avatarUrl' },
+          populate: { path: 'userId', select: 'fullName email mobile avatarUrl accountStatus' },
         })
         .lean();
     }
@@ -314,11 +439,12 @@ export const getBookingById = async (req, res, next) => {
         .populate('serviceId')
         .populate({
           path: 'providerId',
-          populate: { path: 'userId', select: 'fullName email phone avatarUrl' },
+          select: '-documents -verifiedByAdminId -verificationNotes -rejectionReason -permanentAddress',
+          populate: { path: 'userId', select: 'fullName email mobile avatarUrl accountStatus' },
         })
         .populate({
           path: 'customerId',
-          populate: { path: 'userId', select: 'fullName email phone avatarUrl' },
+          populate: { path: 'userId', select: 'fullName email mobile avatarUrl accountStatus' },
         })
         .lean();
     }
@@ -343,12 +469,20 @@ export const getBookingById = async (req, res, next) => {
       }
     }
 
-    booking.id = booking._id.toString();
-    booking.service = booking.serviceId;
-    booking.provider = booking.providerId;
-    booking.customer = booking.customerId;
+    // Fetch two-way reviews for this booking
+    const bookingReviews = await Review.find({ bookingId: booking._id }).lean();
+    const customerReview = bookingReviews.find(
+      (r) => r.reviewDirection === 'CUSTOMER_TO_PROVIDER' || !r.reviewDirection
+    );
+    const providerReview = bookingReviews.find(
+      (r) => r.reviewDirection === 'PROVIDER_TO_CUSTOMER'
+    );
 
-    return successResponse(res, 'Booking details retrieved', booking);
+    const formattedBooking = formatBookingForRole(booking, req.user.role);
+    formattedBooking.review = customerReview || null;
+    formattedBooking.providerReview = providerReview || null;
+
+    return successResponse(res, 'Booking details retrieved', formattedBooking);
   } catch (error) {
     next(error);
   }
@@ -366,8 +500,12 @@ export const acceptBooking = async (req, res, next) => {
       return errorResponse(res, 'Provider profile required to accept booking', 403);
     }
 
-    if (provider.verificationStatus === 'SUSPENDED') {
-      return errorResponse(res, 'Suspended provider cannot accept bookings', 403);
+    if (req.user.accountStatus !== 'ACTIVE' || provider.verificationStatus !== 'APPROVED') {
+      return errorResponse(
+        res,
+        'Only verified and active providers can accept bookings',
+        403
+      );
     }
 
     const booking = await Booking.findById(id).populate({
@@ -425,7 +563,17 @@ export const acceptBooking = async (req, res, next) => {
 
     await booking.save();
 
-    await NotificationService.notifyBookingEvent('BOOKING_ACCEPTED', booking);
+    await NotificationService.notifyBookingEvent(
+      'BOOKING_ACCEPTED',
+      {
+        ...(booking.toObject ? booking.toObject() : booking),
+        providerId: provider,
+      },
+      {
+        providerName: provider.businessName || provider.fullName || '',
+        serviceName: booking.serviceSnapshot?.name || '',
+      }
+    );
 
     return successResponse(res, 'Booking accepted successfully', booking);
   } catch (error) {
@@ -624,7 +772,17 @@ export const completeBooking = async (req, res, next) => {
       console.warn('Auto warranty creation note:', wErr.message);
     }
 
-    await NotificationService.notifyBookingEvent('SERVICE_COMPLETED', booking);
+    await NotificationService.notifyBookingEvent(
+      'SERVICE_COMPLETED',
+      {
+        ...(booking.toObject ? booking.toObject() : booking),
+        providerId: provider,
+      },
+      {
+        providerName: provider.businessName || provider.fullName || '',
+        serviceName: booking.serviceSnapshot?.name || '',
+      }
+    );
 
     return successResponse(res, 'Booking marked as completed', booking);
   } catch (error) {
@@ -913,6 +1071,134 @@ export const disputeCashCollection = async (req, res, next) => {
       collectionStatus: booking.collectionStatus,
       disputeReason: booking.disputeReason,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const ALLOWED_PROVIDER_RECEIVE_METHODS = new Set(['CASH', 'CASH_ON_SERVICE', 'UPI', 'QR', 'NETBANKING']);
+const METHOD_LABELS = {
+  CASH: 'Cash',
+  CASH_ON_SERVICE: 'Cash',
+  UPI: 'UPI',
+  QR: 'QR Code',
+  NETBANKING: 'Netbanking',
+};
+
+/**
+ * 12. RECEIVE PAYMENT AFTER WORK COMPLETION (Provider Action)
+ * POST/PATCH /api/v1/bookings/:id/payment/receive
+ */
+export const receiveBookingPayment = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { paymentMethod, transactionReference = '', notes = '' } = req.body || {};
+
+    const normalizedMethod = String(paymentMethod || '').trim().toUpperCase();
+    if (!ALLOWED_PROVIDER_RECEIVE_METHODS.has(normalizedMethod)) {
+      return errorResponse(
+        res,
+        'Valid paymentMethod is required (CASH, UPI, QR, or NETBANKING)',
+        400
+      );
+    }
+
+    const provider = await ProviderProfile.findOne({ userId: req.user.id });
+    if (!provider && req.user.role !== 'ADMIN') {
+      return errorResponse(res, 'Provider profile required to receive payment', 403);
+    }
+
+    const booking = await Booking.findById(id).populate({
+      path: 'customerId',
+      populate: { path: 'userId', select: 'fullName email' },
+    });
+
+    if (!booking) return errorResponse(res, 'Booking not found', 404);
+
+    if (req.user.role !== 'ADMIN' && booking.providerId?.toString() !== provider._id.toString()) {
+      return errorResponse(res, 'Access denied: You are not assigned to this booking', 403);
+    }
+
+    if (booking.status !== 'COMPLETED') {
+      return errorResponse(res, 'Payment can only be received after work is completed', 400);
+    }
+
+    if (booking.isPaid && booking.collectionStatus === 'CONFIRMED') {
+      return errorResponse(res, 'Payment has already been received for this booking', 400);
+    }
+
+    const storedMethod = normalizedMethod === 'CASH_ON_SERVICE' ? 'CASH' : normalizedMethod;
+    const methodLabel = METHOD_LABELS[storedMethod] || storedMethod;
+    const trimmedRef = String(transactionReference || '').trim();
+    const trimmedNotes = String(notes || '').trim();
+    const auditNote =
+      trimmedNotes ||
+      `Provider received ₹${booking.totalAmount} via ${methodLabel}${trimmedRef ? ` (Ref: ${trimmedRef})` : ''}`;
+
+    const amountPaise = booking.priceSnapshot?.totalPaise || Math.round((booking.totalAmount || 0) * 100);
+    const commissionPaise = Math.round(amountPaise * 0.1);
+    const providerEarningsPaise = amountPaise - commissionPaise;
+    const now = new Date();
+
+    booking.paymentMethod = storedMethod;
+    booking.paymentStatus = 'PAID';
+    booking.isPaid = true;
+    booking.collectionStatus = 'CONFIRMED';
+
+    if (!Array.isArray(booking.collectionHistory)) {
+      booking.collectionHistory = [];
+    }
+    booking.collectionHistory.push({
+      status: 'CONFIRMED',
+      timestamp: now,
+      changedByUserId: req.user.id,
+      amountPaise,
+      notes: auditNote,
+    });
+
+    await booking.save();
+
+    const transactionId = `TXN-${storedMethod}-${Date.now()}-${crypto.randomInt(100, 999)}`;
+    await Payment.findOneAndUpdate(
+      { bookingId: booking._id },
+      {
+        bookingId: booking._id,
+        transactionId,
+        amount: booking.totalAmount,
+        amountInPaise: amountPaise,
+        commissionRate: 0.1,
+        commissionInPaise: commissionPaise,
+        providerEarningsInPaise: providerEarningsPaise,
+        paymentMethod: storedMethod,
+        status: 'PAID',
+        collectionStatus: 'CONFIRMED',
+        collectedAt: now,
+        confirmedAt: now,
+        collectedBy: req.user.id,
+        confirmedBy: req.user.id,
+        notes: auditNote,
+        $push: {
+          auditHistory: {
+            status: 'CONFIRMED',
+            timestamp: now,
+            changedByUserId: req.user.id,
+            notes: auditNote,
+          },
+        },
+      },
+      { upsert: true, returnDocument: 'after' }
+    );
+
+    await NotificationService.notifyBookingEvent(
+      'PAYMENT_RECEIVED',
+      {
+        ...(booking.toObject ? booking.toObject() : booking),
+        providerId: provider || booking.providerId,
+      },
+      { methodLabel }
+    );
+
+    return successResponse(res, `Payment received via ${methodLabel}`, booking);
   } catch (error) {
     next(error);
   }

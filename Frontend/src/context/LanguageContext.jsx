@@ -8,6 +8,8 @@ export const LanguageProvider = ({ children }) => {
     return localStorage.getItem('sevasetu_lang') || 'en';
   });
 
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
   const toggleLanguage = () => {
     const nextLang = lang === 'en' ? 'hi' : 'en';
     setLang(nextLang);

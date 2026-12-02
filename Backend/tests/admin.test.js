@@ -126,8 +126,15 @@ describe('SevaSetu Member 5 Admin & Platform Modules Test Suite', () => {
       userId: providerUser._id,
       fullName: 'Technician Test',
       businessName: 'Test Tech Works',
-      verificationStatus: 'PENDING',
+      avatarUrl: '/uploads/public/test-photo.jpg',
+      photoConfirmedOwn: true,
+      verificationStatus: 'PENDING_REVIEW',
       city: 'Mumbai',
+      documents: [
+        { documentType: 'AADHAAR', documentUrl: '/api/v1/uploads/private/a.jpg', frontImageUrl: '/api/v1/uploads/private/a.jpg', backImageUrl: '/api/v1/uploads/private/ab.jpg', status: 'APPROVED', verified: true },
+        { documentType: 'PAN', documentUrl: '/api/v1/uploads/private/p.jpg', frontImageUrl: '/api/v1/uploads/private/p.jpg', backImageUrl: '/api/v1/uploads/private/pb.jpg', status: 'APPROVED', verified: true },
+        { documentType: 'DRIVING_LICENCE', documentUrl: '/api/v1/uploads/private/d.jpg', frontImageUrl: '/api/v1/uploads/private/d.jpg', backImageUrl: '/api/v1/uploads/private/db.jpg', status: 'APPROVED', verified: true },
+      ],
     });
     providerToken = generateAccessToken(providerUser);
 

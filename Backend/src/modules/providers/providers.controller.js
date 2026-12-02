@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import fs from 'fs';
 import {
   ProviderProfile,
   ProviderService,
@@ -10,6 +11,8 @@ import {
   User,
 } from '../../models/index.js';
 import { successResponse, errorResponse } from '../../utils/apiResponse.js';
+import { validateImageMagicBytes, safeUnlinkLocalUpload } from '../../middleware/upload.js';
+import { logAuditEvent } from '../../utils/auditLogger.js';
 
 /**
  * Helper to get provider profile for logged-in user
@@ -21,8 +24,8 @@ async function getOrCreateProviderProfile(userId, userObj = {}) {
       userId,
       fullName: userObj.fullName || '',
       verificationStatus: 'DRAFT',
-      city: 'Mumbai',
-      servicePincode: '400001',
+      city: userObj.city || '',
+      servicePincode: userObj.servicePincode || userObj.pincode || '',
       isAvailable: true,
     });
   }
@@ -109,6 +112,74 @@ export const updateMyProviderProfile = async (req, res, next) => {
   }
 };
 
+/**
+ * Sanitize a provider document for public discovery so private KYC documents
+ * and exact home coordinates are never leaked.
+ */
+function toPublicProviderDTO(p) {
+  if (!p) return null;
+  const { documents, verifiedByAdminId, verificationNotes, rejectionReason, currentLocation, permanentAddress, ...rest } = p;
+  return {
+    ...rest,
+    id: (p._id || p.id)?.toString(),
+    avatarUrl: p.avatarUrl || p.userId?.avatarUrl || null,
+    user: p.userId && typeof p.userId === 'object'
+      ? {
+          id: p.userId._id?.toString(),
+          fullName: p.userId.fullName,
+          avatarUrl: p.userId.avatarUrl || p.avatarUrl || null,
+          accountStatus: p.userId.accountStatus,
+        }
+      : undefined,
+    city: p.city || currentLocation?.city || '',
+    area: p.area || currentLocation?.locality || '',
+    servicePincode: p.servicePincode || currentLocation?.pincode || '',
+  };
+}
+
+// -------------------------------------------------------------
+// 1B. MANDATORY ORIGINAL PROFILE PHOTO UPLOAD (Feature 6)
+// -------------------------------------------------------------
+
+export const uploadProfilePhoto = async (req, res, next) => {
+  try {
+    const profile = await getOrCreateProviderProfile(req.user.id, req.user);
+
+    if (!req.file) {
+      return errorResponse(res, 'Please select a valid image file (JPG, JPEG, PNG, or WEBP, max 5MB)', 400);
+    }
+
+    if (!validateImageMagicBytes(req.file.path)) {
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch {}
+      return errorResponse(res, 'Corrupted or unsupported image contents. Please upload a valid JPG, PNG, or WEBP photo.', 400);
+    }
+
+    const oldAvatar = profile.avatarUrl;
+    const newPhotoUrl = `/uploads/public/${req.file.filename}`;
+
+    profile.avatarUrl = newPhotoUrl;
+    profile.photoConfirmedOwn = req.body?.photoConfirmedOwn === 'false' || req.body?.photoConfirmedOwn === false ? false : true;
+    await profile.save();
+
+    await User.findByIdAndUpdate(req.user.id, { avatarUrl: newPhotoUrl });
+
+    if (oldAvatar && oldAvatar !== newPhotoUrl && oldAvatar.startsWith('/uploads/')) {
+      safeUnlinkLocalUpload(oldAvatar);
+    }
+
+    await logAuditEvent(req, 'PROVIDER_PHOTO_UPLOADED', { photoUrl: newPhotoUrl }, req.user.id);
+
+    return successResponse(res, 'Profile photograph uploaded successfully', {
+      avatarUrl: profile.avatarUrl,
+      photoConfirmedOwn: profile.photoConfirmedOwn,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // -------------------------------------------------------------
 // 2. KYC VERIFICATION
 // -------------------------------------------------------------
@@ -116,12 +187,18 @@ export const updateMyProviderProfile = async (req, res, next) => {
 export const getVerificationStatus = async (req, res, next) => {
   try {
     const profile = await getOrCreateProviderProfile(req.user.id, req.user);
+    const freshUser = await User.findById(req.user.id).select('accountStatus avatarUrl').lean();
 
     return successResponse(res, 'Verification status retrieved', {
       verificationStatus: profile.verificationStatus,
+      accountStatus: freshUser?.accountStatus || req.user.accountStatus || 'PENDING_VERIFICATION',
+      avatarUrl: profile.avatarUrl || freshUser?.avatarUrl || null,
+      photoConfirmedOwn: Boolean(profile.photoConfirmedOwn),
+      verifiedAt: profile.verifiedAt || null,
+      rejectionReason: profile.rejectionReason || '',
       verificationNotes: profile.verificationNotes || '',
       documents: profile.documents || [],
-      canResubmit: ['REJECTED', 'DRAFT'].includes(profile.verificationStatus),
+      canResubmit: ['NOT_SUBMITTED', 'REJECTED', 'DRAFT', 'PENDING_VERIFICATION'].includes(profile.verificationStatus),
     });
   } catch (error) {
     next(error);
@@ -139,54 +216,188 @@ export const submitVerification = async (req, res, next) => {
       return errorResponse(res, 'Account is suspended. Contact support.', 403);
     }
 
-    const { documentType, docType, documentUrl, fileUrl, notes } = req.body || {};
-    const type = documentType || docType || 'ID_PROOF';
-    let docUrl = documentUrl || fileUrl;
+    const {
+      documentType,
+      docType,
+      documentUrl,
+      fileUrl,
+      frontImageUrl,
+      backImageUrl,
+      documentNumber,
+      notes,
+      documents: submittedDocs,
+      action,
+      photoConfirmedOwn,
+    } = req.body || {};
+
+    // 1. Batch upload / submit 3 mandatory documents flow (Features 6 & 7)
+    if (Array.isArray(submittedDocs) && submittedDocs.length > 0) {
+      // Mandatory Original Profile Photo check before final verification submission
+      if (!profile.avatarUrl) {
+        return errorResponse(
+          res,
+          'You must upload your original profile photograph before submitting KYC verification.',
+          400
+        );
+      }
+
+      if (photoConfirmedOwn === false) {
+        return errorResponse(
+          res,
+          'Please confirm that the uploaded photograph clearly depicts you.',
+          400
+        );
+      }
+
+      if (photoConfirmedOwn === true) {
+        profile.photoConfirmedOwn = true;
+      }
+
+      // Validate distinct document types (at least 3 different types required)
+      const validTypes = submittedDocs
+        .map((d) => (d.documentType || d.docType || '').toUpperCase())
+        .filter(Boolean);
+      const distinctTypes = new Set(validTypes);
+
+      if (distinctTypes.size < 3) {
+        return errorResponse(
+          res,
+          `At least 3 different document types are required before submitting verification. You provided ${distinctTypes.size}.`,
+          400
+        );
+      }
+
+      // Validate that both front and back images are present for every document
+      for (const doc of submittedDocs) {
+        const front = doc.frontImageUrl || doc.documentUrl || doc.fileUrl;
+        const back = doc.backImageUrl;
+        if (!front || !back) {
+          return errorResponse(
+            res,
+            `Both front and back images are mandatory for every document (${doc.documentType || 'document'}).`,
+            400
+          );
+        }
+      }
+
+      profile.documents = submittedDocs.map((d) => {
+        const dType = (d.documentType || d.docType || 'OTHER').toUpperCase();
+        const front = d.frontImageUrl || d.documentUrl || d.fileUrl;
+        const back = d.backImageUrl;
+        return {
+          documentType: dType,
+          documentUrl: front,
+          frontImageUrl: front,
+          backImageUrl: back,
+          documentNumber: d.documentNumber || '',
+          status: 'PENDING_REVIEW',
+          rejectionReason: '',
+          verified: false,
+          reviewedBy: null,
+          reviewedAt: null,
+          uploadedAt: new Date(),
+        };
+      });
+
+      profile.verificationStatus = 'PENDING_REVIEW';
+      profile.rejectionReason = '';
+      if (notes) profile.verificationNotes = notes;
+      await profile.save();
+
+      await logAuditEvent(req, 'PROVIDER_KYC_SUBMITTED', { documentCount: profile.documents.length }, req.user.id);
+
+      await Notification.create({
+        userId: req.user.id,
+        title: 'KYC Verification Submitted',
+        message: 'Your profile photo and 3 government verification documents have been submitted and are under administrative review.',
+        type: 'VERIFICATION',
+        data: { status: 'PENDING_REVIEW' },
+      });
+
+      return successResponse(res, 'All 3 verification documents submitted successfully for review', {
+        verificationStatus: profile.verificationStatus,
+        avatarUrl: profile.avatarUrl,
+        documents: profile.documents,
+      });
+    }
+
+    // 2. Single document upload (PROV-01: Fix missing documentType bug)
+    const type = (documentType || docType || 'ID_PROOF').toUpperCase();
+    let front = frontImageUrl || documentUrl || fileUrl;
+    let back = backImageUrl || '';
     let originalName = '';
     let mimeType = '';
     let size = 0;
 
     if (req.file) {
-      // Private upload path (no public directory exposure)
-      docUrl = `/uploads/${req.file.filename}`;
+      front = `/api/v1/uploads/private/${req.file.filename}`;
       originalName = req.file.originalname;
       mimeType = req.file.mimetype;
       size = req.file.size;
     }
 
-    if (!docUrl) {
-      return errorResponse(res, 'Please upload a verification document', 400);
+    if (!front) {
+      return errorResponse(res, 'Please upload a verification document image', 400);
     }
 
-    // Append document to documents list
-    profile.documents.push({
-      documentType,
-      documentUrl: docUrl,
+    const docObj = {
+      documentType: type, // PROV-01: Correctly use resolved type
+      documentUrl: front,
+      frontImageUrl: front,
+      backImageUrl: back,
+      documentNumber: documentNumber || '',
       originalName,
       mimeType,
       size,
-      status: 'PENDING',
+      status: 'PENDING_REVIEW',
+      rejectionReason: '',
       verified: false,
       uploadedAt: new Date(),
-    });
+    };
 
-    profile.verificationStatus = 'PENDING';
+    // Update existing document if same type, else push
+    const existingIdx = profile.documents.findIndex((d) => d.documentType === type);
+    if (existingIdx >= 0) {
+      profile.documents[existingIdx] = docObj;
+    } else {
+      profile.documents.push(docObj);
+    }
+
+    // Check count of distinct documents
+    const distinctTypes = new Set(profile.documents.map((d) => d.documentType));
+    if (action === 'SUBMIT_KYC') {
+      if (!profile.avatarUrl) {
+        return errorResponse(
+          res,
+          'You must upload your original profile photograph before submitting KYC verification.',
+          400
+        );
+      }
+      if (distinctTypes.size < 3) {
+        return errorResponse(res, 'At least 3 distinct documents are required to submit KYC verification.', 400);
+      }
+      profile.verificationStatus = 'PENDING_REVIEW';
+      profile.rejectionReason = '';
+    } else if (distinctTypes.size >= 3 && profile.avatarUrl) {
+      profile.verificationStatus = 'PENDING_REVIEW';
+      profile.rejectionReason = '';
+    }
+
     if (notes) profile.verificationNotes = notes;
-
     await profile.save();
 
-    // Create a notification for provider
     await Notification.create({
       userId: req.user.id,
-      title: 'KYC Verification Submitted',
-      message: 'Your verification documents have been submitted and are under review.',
+      title: 'KYC Document Uploaded',
+      message: `Document ${type} has been uploaded to your verification file.`,
       type: 'VERIFICATION',
-      data: { status: 'PENDING' },
+      data: { status: profile.verificationStatus },
     });
 
-    return successResponse(res, 'Verification documents submitted successfully', {
+    return successResponse(res, 'Verification document saved successfully', {
       verificationStatus: profile.verificationStatus,
       documents: profile.documents,
+      distinctCount: distinctTypes.size,
     });
   } catch (error) {
     next(error);
@@ -483,7 +694,7 @@ export const getMyBookings = async (req, res, next) => {
       .populate('serviceId', 'name basePrice durationMinutes imageUrl')
       .populate({
         path: 'customerId',
-        populate: { path: 'userId', select: 'fullName email phone avatarUrl' },
+        populate: { path: 'userId', select: 'fullName email mobile avatarUrl' },
       })
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -492,12 +703,28 @@ export const getMyBookings = async (req, res, next) => {
 
     const total = await Booking.countDocuments(query);
 
-    const formatted = bookings.map((b) => ({
-      ...b,
-      id: b._id.toString(),
-      service: b.serviceId,
-      customer: b.customerId,
-    }));
+    const formatted = bookings.map((b) => {
+      const custUser = b.customerId?.userId && typeof b.customerId.userId === 'object' ? b.customerId.userId : null;
+      const fallbackPhone = b.addressSnapshot?.contactPhone || '';
+      return {
+        ...b,
+        id: b._id.toString(),
+        service: b.serviceId,
+        customer: b.customerId
+          ? {
+              ...b.customerId,
+              id: b.customerId._id?.toString(),
+              user: custUser
+                ? {
+                    ...custUser,
+                    id: custUser._id?.toString(),
+                    phone: custUser.mobile || fallbackPhone,
+                  }
+                : null,
+            }
+          : null,
+      };
+    });
 
     return successResponse(res, 'Provider bookings retrieved', {
       bookings: formatted,
@@ -743,38 +970,459 @@ export const getDashboardStats = async (req, res, next) => {
   }
 };
 
+/**
+ * Haversine distance formula between two lat/lon pairs
+ * Returns distance in kilometers (rounded to 1 decimal place)
+ */
+export function calculateHaversineDistanceKm(lat1, lon1, lat2, lon2) {
+  if (
+    lat1 === undefined || lat1 === null || lat1 === '' ||
+    lon1 === undefined || lon1 === null || lon1 === '' ||
+    lat2 === undefined || lat2 === null || lat2 === '' ||
+    lon2 === undefined || lon2 === null || lon2 === ''
+  ) {
+    return null;
+  }
+  const nLat1 = Number(lat1);
+  const nLon1 = Number(lon1);
+  const nLat2 = Number(lat2);
+  const nLon2 = Number(lon2);
+  if (
+    !Number.isFinite(nLat1) || !Number.isFinite(nLon1) ||
+    !Number.isFinite(nLat2) || !Number.isFinite(nLon2) ||
+    nLat1 < -90 || nLat1 > 90 || nLat2 < -90 || nLat2 > 90 ||
+    nLon1 < -180 || nLon1 > 180 || nLon2 < -180 || nLon2 > 180
+  ) {
+    return null;
+  }
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371; // Earth's mean radius in km
+  const dLat = toRad(nLat2 - nLat1);
+  const dLon = toRad(nLon2 - nLon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(nLat1)) * Math.cos(toRad(nLat2)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const dist = R * c;
+  return Math.round(dist * 10) / 10;
+}
+
+/**
+ * Dynamic Visiting Charge calculation based on Haversine distance
+ * Base fee for initial distance, plus per-km rate beyond threshold
+ */
+export function calculateVisitingCharge(distanceKm, baseCharge = 99, baseThresholdKm = 5, perKmRate = 12) {
+  if (distanceKm === null || distanceKm === undefined) {
+    return baseCharge;
+  }
+  if (distanceKm <= baseThresholdKm) {
+    return baseCharge;
+  }
+  const extraKm = distanceKm - baseThresholdKm;
+  return Math.round(baseCharge + extraKm * perKmRate);
+}
+
 // -------------------------------------------------------------
-// 10. PUBLIC PROVIDER DIRECTORY
+// 10. PUBLIC PROVIDER DIRECTORY & 10 KM SERVICE SEARCH (Feature 1)
 // -------------------------------------------------------------
+
+/**
+ * GET /api/v1/providers/search?serviceId=...&latitude=...&longitude=...&radiusKm=10
+ * Discovers verified, active providers offering a requested service within radiusKm (default 10 km).
+ */
+export const searchProviders = async (req, res, next) => {
+  try {
+    const {
+      serviceId,
+      latitude,
+      longitude,
+      lat,
+      lng,
+      lon,
+      radiusKm = '10',
+      page = '1',
+      limit = '20',
+      pincode,
+    } = req.query;
+
+    const rawLat = latitude ?? lat;
+    const rawLon = longitude ?? lng ?? lon;
+
+    if (rawLat === undefined || rawLon === undefined || rawLat === '' || rawLon === '') {
+      return errorResponse(res, 'Customer latitude and longitude are required for 10 km service search', 400);
+    }
+
+    const userLat = Number(rawLat);
+    const userLon = Number(rawLon);
+
+    if (
+      !Number.isFinite(userLat) || !Number.isFinite(userLon) ||
+      userLat < -90 || userLat > 90 ||
+      userLon < -180 || userLon > 180
+    ) {
+      return errorResponse(res, 'Invalid latitude or longitude coordinates', 400);
+    }
+
+    const radius = Number(radiusKm);
+    if (!Number.isFinite(radius) || radius <= 0 || radius > 100) {
+      return errorResponse(res, 'radiusKm must be a positive number up to 100', 400);
+    }
+
+    // Resolve eligible provider IDs offering the requested service
+    let serviceObj = null;
+    let servicePriceMap = new Map();
+    let eligibleProviderIdsByService = null;
+
+    if (serviceId) {
+      if (!mongoose.Types.ObjectId.isValid(serviceId)) {
+        return errorResponse(res, 'Invalid serviceId parameter', 400);
+      }
+      serviceObj = await Service.findById(serviceId).select('name slug basePrice durationMinutes').lean();
+      if (!serviceObj) {
+        return errorResponse(res, 'Requested service not found', 404);
+      }
+
+      const offeredServices = await ProviderService.find({
+        serviceId: serviceObj._id,
+        isActive: true,
+      }).lean();
+
+      eligibleProviderIdsByService = new Set();
+      for (const ps of offeredServices) {
+        const pidStr = ps.providerId.toString();
+        eligibleProviderIdsByService.add(pidStr);
+        servicePriceMap.set(pidStr, {
+          providerServiceId: ps._id.toString(),
+          serviceId: serviceObj._id.toString(),
+          serviceName: serviceObj.name,
+          fixedPrice: ps.customPrice ?? ps.fixedPrice ?? serviceObj.basePrice,
+          estimatedDurationMinutes: ps.estimatedDurationMinutes || serviceObj.durationMinutes || 60,
+        });
+      }
+    }
+
+    const query = {
+      verificationStatus: 'APPROVED',
+      isAvailable: true,
+    };
+
+    if (eligibleProviderIdsByService) {
+      const idArray = [...eligibleProviderIdsByService].map((id) => new mongoose.Types.ObjectId(id));
+      query.$or = [
+        { _id: { $in: idArray } },
+        ...(serviceObj ? [{ serviceIds: serviceObj._id }] : []),
+      ];
+    }
+
+    if (pincode) {
+      query.$and = [
+        ...(query.$and || []),
+        {
+          $or: [
+            { servicePincode: pincode },
+            { 'serviceAreas.pincode': pincode },
+            { 'currentLocation.pincode': pincode },
+          ],
+        },
+      ];
+    }
+
+    const candidates = await ProviderProfile.find(query)
+      .select('-documents -verifiedByAdminId -verificationNotes -rejectionReason -permanentAddress')
+      .populate('userId', 'fullName avatarUrl accountStatus')
+      .populate('categoryIds', 'name slug')
+      .lean();
+
+    const matched = [];
+    const seenIds = new Set();
+
+    for (const p of candidates) {
+      const pid = p._id.toString();
+      if (seenIds.has(pid)) continue;
+
+      // Require active User account and APPROVED verification status
+      if (p.userId?.accountStatus !== 'ACTIVE' || p.verificationStatus !== 'APPROVED') {
+        continue;
+      }
+
+      const provLat = p.currentLocation?.latitude;
+      const provLon = p.currentLocation?.longitude;
+      const distanceKm = calculateHaversineDistanceKm(userLat, userLon, provLat, provLon);
+
+      // Exclude providers without valid coordinates or outside radius
+      if (distanceKm === null || distanceKm > radius) {
+        continue;
+      }
+
+      // Respect provider's own configured service radius if set and stricter than default?
+      // PRD states: "Distance is less than or equal to 10 km. Provider's existing service-area and availability restrictions are respected where applicable."
+      if (typeof p.serviceRadiusKm === 'number' && p.serviceRadiusKm > 0 && distanceKm > p.serviceRadiusKm) {
+        continue;
+      }
+
+      seenIds.add(pid);
+
+      const visitingCharge = calculateVisitingCharge(
+        distanceKm,
+        p.baseVisitingCharge || 99,
+        5,
+        p.perKmCharge || 12
+      );
+
+      const publicProvider = toPublicProviderDTO(p);
+      matched.push({
+        ...publicProvider,
+        distanceKm,
+        distanceFormatted: `${distanceKm} km away`,
+        visitingCharge,
+        visitingChargeFormatted: `₹${visitingCharge}`,
+        matchedService: servicePriceMap.get(pid) || (serviceObj ? {
+          serviceId: serviceObj._id.toString(),
+          serviceName: serviceObj.name,
+          fixedPrice: serviceObj.basePrice,
+          estimatedDurationMinutes: serviceObj.durationMinutes || 60,
+        } : null),
+      });
+    }
+
+    // Sorting: 1. Distance asc, 2. Rating desc, 3. Stable provider ID asc
+    matched.sort((a, b) => {
+      if (a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
+      const ratingDiff = (b.ratingAverage || 0) - (a.ratingAverage || 0);
+      if (ratingDiff !== 0) return ratingDiff;
+      return a.id.localeCompare(b.id);
+    });
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+    const start = (pageNum - 1) * limitNum;
+    const paged = matched.slice(start, start + limitNum);
+
+    return successResponse(
+      res,
+      matched.length > 0
+        ? 'Nearby verified providers retrieved'
+        : `No verified providers are currently available within ${radius} km for this service.`,
+      paged,
+      200,
+      {
+        total: matched.length,
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.ceil(matched.length / limitNum),
+        radiusKm: radius,
+        serviceId: serviceId || null,
+      }
+    );
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const getNearbyProviders = async (req, res, next) => {
   try {
-    const { pincode, category, search } = req.query;
+    const {
+      pincode,
+      category,
+      search,
+      serviceId,
+      latitude,
+      longitude,
+      lat,
+      lng,
+      lon,
+      maxDistanceKm,
+      minRating,
+      sortBy,
+    } = req.query;
+
+    const rawLat = latitude ?? lat;
+    const rawLon = longitude ?? lng ?? lon;
+    const userLat = rawLat !== undefined && rawLat !== '' ? Number(rawLat) : NaN;
+    const userLon = rawLon !== undefined && rawLon !== '' ? Number(rawLon) : NaN;
+    const hasCoordinates = Number.isFinite(userLat) && Number.isFinite(userLon);
 
     const filter = {
       verificationStatus: 'APPROVED',
       isAvailable: true,
     };
 
+    const conditions = [];
+
+    if (serviceId && mongoose.Types.ObjectId.isValid(serviceId)) {
+      const psDocs = await ProviderService.find({ serviceId, isActive: true }).select('providerId').lean();
+      const pids = psDocs.map((d) => d.providerId);
+      conditions.push({
+        $or: [{ _id: { $in: pids } }, { serviceIds: serviceId }],
+      });
+    }
+
     if (pincode) {
-      filter.$or = [
-        { servicePincode: pincode },
-        { 'serviceAreas.pincode': pincode },
-      ];
+      conditions.push({
+        $or: [
+          { servicePincode: pincode },
+          { 'serviceAreas.pincode': pincode },
+          { 'currentLocation.pincode': pincode },
+        ],
+      });
     }
 
     if (search) {
-      filter.$or = [
-        { fullName: { $regex: search, $options: 'i' } },
-        { businessName: { $regex: search, $options: 'i' } },
-        { bio: { $regex: search, $options: 'i' } },
-      ];
+      const searchRe = new RegExp(search, 'i');
+      const [matchingCats, matchingServices] = await Promise.all([
+        Category.find({ name: searchRe }).select('_id').lean(),
+        Service.find({ $or: [{ name: searchRe }, { description: searchRe }], isActive: true }).select('_id').lean(),
+      ]);
+      const matchingCatIds = matchingCats.map((c) => c._id);
+      const matchingServiceIds = matchingServices.map((s) => s._id);
+
+      let psBySearchPids = [];
+      if (matchingServiceIds.length > 0 || matchingCatIds.length > 0) {
+        const psSearchDocs = await ProviderService.find({
+          isActive: true,
+          $or: [
+            ...(matchingServiceIds.length > 0 ? [{ serviceId: { $in: matchingServiceIds } }] : []),
+            ...(matchingCatIds.length > 0 ? [{ categoryId: { $in: matchingCatIds } }] : []),
+          ],
+        })
+          .select('providerId')
+          .lean();
+        psBySearchPids = psSearchDocs.map((d) => d.providerId);
+      }
+
+      conditions.push({
+        $or: [
+          { fullName: { $regex: search, $options: 'i' } },
+          { businessName: { $regex: search, $options: 'i' } },
+          { bio: { $regex: search, $options: 'i' } },
+          { primaryCategory: { $regex: search, $options: 'i' } },
+          { skills: { $in: [searchRe] } },
+          ...(psBySearchPids.length > 0 ? [{ _id: { $in: psBySearchPids } }] : []),
+          ...(matchingServiceIds.length > 0 ? [{ serviceIds: { $in: matchingServiceIds } }] : []),
+          ...(matchingCatIds.length > 0 ? [{ categoryIds: { $in: matchingCatIds } }] : []),
+        ],
+      });
     }
 
-    const providers = await ProviderProfile.find(filter)
-      .populate('userId', 'fullName avatarUrl')
+    if (category) {
+      const isCatId = mongoose.Types.ObjectId.isValid(category);
+      const catDoc = await Category.findOne({
+        $or: [
+          ...(isCatId ? [{ _id: category }] : []),
+          { slug: category },
+          { name: { $regex: `^${category}$`, $options: 'i' } },
+        ],
+      }).lean();
+
+      const catFilterOr = [{ primaryCategory: { $regex: category, $options: 'i' } }];
+      if (catDoc) {
+        catFilterOr.push({ categoryIds: catDoc._id });
+        catFilterOr.push({ primaryCategory: { $regex: catDoc.name, $options: 'i' } });
+        const psCatDocs = await ProviderService.find({
+          categoryId: catDoc._id,
+          isActive: true,
+        })
+          .select('providerId')
+          .lean();
+        if (psCatDocs.length > 0) {
+          catFilterOr.push({ _id: { $in: psCatDocs.map((d) => d.providerId) } });
+        }
+      }
+
+      conditions.push({ $or: catFilterOr });
+    }
+
+    if (minRating) {
+      conditions.push({ ratingAverage: { $gte: Number(minRating) || 0 } });
+    }
+
+    if (conditions.length > 0) {
+      filter.$and = conditions;
+    }
+
+    const rawProviders = await ProviderProfile.find(filter)
+      .select('-documents -verifiedByAdminId -verificationNotes -rejectionReason -permanentAddress')
+      .populate('userId', 'fullName avatarUrl accountStatus')
       .populate('categoryIds', 'name slug')
+      .populate('serviceIds', 'name slug basePrice')
       .lean();
+
+    // Only keep ACTIVE users and map active ProviderServices + Haversine distance
+    const activeProviders = rawProviders.filter((p) => !p.userId || p.userId.accountStatus === 'ACTIVE');
+    const providerIds = activeProviders.map((p) => p._id);
+    const activeServices = await ProviderService.find({
+      providerId: { $in: providerIds },
+      isActive: true,
+    })
+      .populate({ path: 'serviceId', populate: { path: 'categoryId', select: 'name slug' } })
+      .lean();
+
+    const servicesByProvider = new Map();
+    for (const ps of activeServices) {
+      const k = ps.providerId.toString();
+      if (!servicesByProvider.has(k)) servicesByProvider.set(k, []);
+      servicesByProvider.get(k).push({
+        ...ps,
+        id: ps._id.toString(),
+        service: ps.serviceId ? { ...ps.serviceId, id: ps.serviceId._id?.toString(), category: ps.serviceId.categoryId } : null,
+      });
+    }
+
+    let providers = activeProviders.map((p) => {
+      const provLat = p.currentLocation?.latitude;
+      const provLon = p.currentLocation?.longitude;
+
+      let distanceKm = null;
+      let visitingCharge = p.baseVisitingCharge || 99;
+
+      if (hasCoordinates) {
+        distanceKm = calculateHaversineDistanceKm(userLat, userLon, provLat, provLon);
+        if (distanceKm !== null) {
+          visitingCharge = calculateVisitingCharge(
+            distanceKm,
+            p.baseVisitingCharge || 99,
+            5,
+            p.perKmCharge || 12
+          );
+        }
+      }
+
+      const publicObj = toPublicProviderDTO(p);
+      return {
+        ...publicObj,
+        services: servicesByProvider.get(publicObj.id) || [],
+        distanceKm,
+        distanceFormatted: distanceKm !== null ? `${distanceKm} km away` : null,
+        visitingCharge,
+        visitingChargeFormatted: `₹${visitingCharge}`,
+      };
+    });
+
+    // Distance filtering if requested
+    const maxRadius = parseFloat(maxDistanceKm);
+    if (!isNaN(maxRadius) && hasCoordinates) {
+      providers = providers.filter((p) => p.distanceKm !== null && p.distanceKm <= maxRadius);
+    }
+
+    // Sorting: distance asc -> rating desc -> id asc
+    if (sortBy === 'distance' || (hasCoordinates && !sortBy)) {
+      providers.sort((a, b) => {
+        if (a.distanceKm === null && b.distanceKm === null) {
+          const rDiff = (b.ratingAverage || 0) - (a.ratingAverage || 0);
+          return rDiff !== 0 ? rDiff : a.id.localeCompare(b.id);
+        }
+        if (a.distanceKm === null) return 1;
+        if (b.distanceKm === null) return -1;
+        if (a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
+        const rDiff = (b.ratingAverage || 0) - (a.ratingAverage || 0);
+        return rDiff !== 0 ? rDiff : a.id.localeCompare(b.id);
+      });
+    } else if (sortBy === 'rating') {
+      providers.sort((a, b) => (b.ratingAverage || 0) - (a.ratingAverage || 0));
+    } else if (sortBy === 'experience') {
+      providers.sort((a, b) => (b.experienceYears || 0) - (a.experienceYears || 0));
+    }
 
     return successResponse(res, 'Nearby providers retrieved', providers);
   } catch (error) {
@@ -785,11 +1433,20 @@ export const getNearbyProviders = async (req, res, next) => {
 export const getProviderById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const { latitude, longitude, lat, lng, lon } = req.query;
+
+    const rawLat = latitude ?? lat;
+    const rawLon = longitude ?? lng ?? lon;
+    const userLat = rawLat !== undefined && rawLat !== '' ? Number(rawLat) : NaN;
+    const userLon = rawLon !== undefined && rawLon !== '' ? Number(rawLon) : NaN;
+    const hasCoordinates = Number.isFinite(userLat) && Number.isFinite(userLon);
+
     let provider = null;
 
     if (id.match(/^[0-9a-fA-F]{24}$/)) {
       provider = await ProviderProfile.findById(id)
-        .populate('userId', 'fullName avatarUrl phone email')
+        .select('-documents -verifiedByAdminId -verificationNotes -rejectionReason -permanentAddress')
+        .populate('userId', 'fullName avatarUrl accountStatus')
         .populate('categoryIds')
         .lean();
     }
@@ -798,17 +1455,67 @@ export const getProviderById = async (req, res, next) => {
       return errorResponse(res, 'Provider not found', 404);
     }
 
-    // Get offered services
-    const services = await ProviderService.find({
-      providerId: provider._id,
-      isActive: true,
-    })
-      .populate('serviceId')
-      .lean();
+    // Offered services & customer reviews
+    const [rawServices, reviews] = await Promise.all([
+      ProviderService.find({
+        providerId: provider._id,
+        isActive: true,
+      })
+        .populate({ path: 'serviceId', populate: { path: 'categoryId', select: 'name slug' } })
+        .lean(),
+      Review.find({
+        providerId: provider._id,
+        reviewDirection: { $in: ['CUSTOMER_TO_PROVIDER', null] },
+      })
+        .populate('customerId', 'fullName')
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .lean(),
+    ]);
 
-    provider.services = services;
+    const services = rawServices.map((ps) => ({
+      ...ps,
+      id: ps._id.toString(),
+      service: ps.serviceId
+        ? { ...ps.serviceId, id: ps.serviceId._id?.toString(), category: ps.serviceId.categoryId }
+        : null,
+    }));
 
-    return successResponse(res, 'Provider details retrieved', provider);
+    const provLat = provider.currentLocation?.latitude;
+    const provLon = provider.currentLocation?.longitude;
+
+    let distanceKm = null;
+    let visitingCharge = provider.baseVisitingCharge || 99;
+
+    if (hasCoordinates) {
+      distanceKm = calculateHaversineDistanceKm(userLat, userLon, provLat, provLon);
+      if (distanceKm !== null) {
+        visitingCharge = calculateVisitingCharge(
+          distanceKm,
+          provider.baseVisitingCharge || 99,
+          5,
+          provider.perKmCharge || 12
+        );
+      }
+    }
+
+    const publicObj = toPublicProviderDTO(provider);
+    publicObj.services = services;
+    publicObj.reviews = reviews.map((r) => ({
+      ...r,
+      id: r._id.toString(),
+      customer: r.customerId ? { fullName: r.customerId.fullName } : null,
+    }));
+    publicObj.distanceKm = distanceKm;
+    publicObj.distanceFormatted = distanceKm !== null ? `${distanceKm} km away` : null;
+    publicObj.visitingCharge = visitingCharge;
+    publicObj.visitingChargeFormatted = `₹${visitingCharge}`;
+    publicObj.isEligibleForBooking =
+      provider.verificationStatus === 'APPROVED' &&
+      provider.isAvailable !== false &&
+      (!provider.userId || provider.userId.accountStatus === 'ACTIVE');
+
+    return successResponse(res, 'Provider details retrieved', publicObj);
   } catch (error) {
     next(error);
   }

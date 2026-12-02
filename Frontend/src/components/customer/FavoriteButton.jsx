@@ -27,7 +27,7 @@ export default function FavoriteButton({ provider, size = 'md', showLabel = fals
     }
   };
 
-  const dims = size === 'sm' ? 'w-8 h-8' : 'w-9 h-9';
+  const dims = size === 'sm' ? 'w-11 h-11' : 'w-11 h-11';
   return (
     <button
       type="button"
@@ -36,7 +36,7 @@ export default function FavoriteButton({ provider, size = 'md', showLabel = fals
       aria-pressed={active}
       aria-label={label}
       title={label}
-      className={`${showLabel ? 'px-3 h-9 gap-1.5' : dims} inline-flex items-center justify-center rounded-xl border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-60 ${
+      className={`${showLabel ? 'px-3 h-11 gap-1.5' : dims} inline-flex items-center justify-center rounded-xl border transition active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-60 ${
         active ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-rose-500'
       }`}
     >

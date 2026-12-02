@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import {
   Bell,
@@ -13,6 +14,7 @@ import {
 import api from '../../services/api';
 
 export default function ProviderNotifications() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -26,6 +28,7 @@ export default function ProviderNotifications() {
         setUnreadCount(res.data.unreadCount || 0);
       }
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchNotifications });
       console.error('Failed to load notifications:', err);
     } finally {
       setLoading(false);
@@ -78,6 +81,8 @@ export default function ProviderNotifications() {
     }
   };
 
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -128,7 +133,7 @@ export default function ProviderNotifications() {
                   <h3 className={`text-sm font-bold ${n.isRead ? 'text-slate-800' : 'text-primary-950'}`}>
                     {n.title}
                   </h3>
-                  <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                  <span className="text-xs text-slate-400 flex items-center gap-1">
                     <Clock className="w-3 h-3" />
                     {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>

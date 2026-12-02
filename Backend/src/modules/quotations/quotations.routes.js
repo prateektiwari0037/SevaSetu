@@ -8,7 +8,7 @@ import {
   selectQuotation,
   getProviderQuotations,
 } from './quotations.controller.js';
-import { authenticateToken, requireRole } from '../../middleware/auth.js';
+import { authenticateToken, requireActiveVerifiedProvider } from '../../middleware/auth.js';
 
 const router = Router();
 
@@ -19,9 +19,9 @@ router.get('/service-requests/:id', authenticateToken, getServiceRequestById);
 router.get('/service-requests/:id/quotations', authenticateToken, getServiceRequestById);
 
 // Quotations
-router.post('/quotations', authenticateToken, requireRole('PROVIDER'), submitQuotation);
+router.post('/quotations', authenticateToken, requireActiveVerifiedProvider, submitQuotation);
 router.get('/quotations/:id', authenticateToken, getQuotationById);
 router.patch('/quotations/:id/select', authenticateToken, selectQuotation);
-router.get('/provider/quotations', authenticateToken, requireRole('PROVIDER'), getProviderQuotations);
+router.get('/provider/quotations', authenticateToken, requireActiveVerifiedProvider, getProviderQuotations);
 
 export default router;

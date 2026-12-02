@@ -111,7 +111,7 @@ function NewComplaintForm({ bookings, presetBookingId, onCreated, onCancel }) {
         maxLength={2000}
         hint="What happened, when, and what outcome you expect."
       />
-      <p className="text-[11px] text-slate-500">
+      <p className="text-xs text-slate-500">
         Image attachments are not supported yet — please describe the issue in detail. Our team may contact you for photos.
       </p>
       <div className="flex justify-end gap-2 pt-1">
@@ -175,12 +175,12 @@ function ComplaintThread({ complaintId, currentUserId, onClose }) {
                 }`}
               >
                 {admin && (
-                  <p className="flex items-center gap-1 text-[10px] font-bold uppercase text-sky-700 mb-0.5">
+                  <p className="flex items-center gap-1 text-xs font-bold uppercase text-sky-700 mb-0.5">
                     <ShieldCheck className="w-3 h-3" aria-hidden="true" /> SevaSetu support
                   </p>
                 )}
                 <p className="whitespace-pre-line">{m.message}</p>
-                <p className={`text-[10px] mt-0.5 ${mine ? 'text-primary-100' : 'text-slate-400'}`}>
+                <p className={`text-xs mt-0.5 ${mine ? 'text-primary-100' : 'text-slate-400'}`}>
                   {formatDateTime(m.createdAt || m.timestamp)}
                 </p>
               </div>

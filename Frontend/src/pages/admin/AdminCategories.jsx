@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import {
   Grid,
@@ -13,6 +14,7 @@ import {
 import api from '../../services/api';
 
 export default function AdminCategories() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
@@ -37,6 +39,7 @@ export default function AdminCategories() {
       const res = await api.get('/categories');
       setCategories(res.data);
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchCategories });
       console.error('Failed to load categories:', err);
     } finally {
       setLoading(false);
@@ -120,6 +123,8 @@ export default function AdminCategories() {
     }
   };
 
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -173,11 +178,11 @@ export default function AdminCategories() {
                     </div>
                     <div>
                       <h3 className="font-bold text-slate-900 text-sm">{cat.name}</h3>
-                      <span className="text-[11px] font-mono text-slate-400">/{cat.slug}</span>
+                      <span className="text-xs font-mono text-slate-400">/{cat.slug}</span>
                     </div>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                    className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
                       cat.isActive
                         ? 'bg-emerald-100 text-emerald-800'
                         : 'bg-slate-200 text-slate-600'
@@ -191,7 +196,7 @@ export default function AdminCategories() {
                   {cat.description || 'No description provided.'}
                 </p>
 
-                <div className="mt-3 flex items-center space-x-4 text-[11px] text-slate-400">
+                <div className="mt-3 flex items-center space-x-4 text-xs text-slate-400">
                   <span className="flex items-center">
                     <Layers className="w-3.5 h-3.5 mr-1" />
                     {cat.services?.length || 0} Listed Services
@@ -256,7 +261,7 @@ export default function AdminCategories() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Category Name *
                 </label>
-                <input
+                <input aria-label={"Category Name"}
                   type="text"
                   value={formData.name}
                   onChange={(e) => {
@@ -268,7 +273,7 @@ export default function AdminCategories() {
                     }));
                   }}
                   required
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
 
@@ -276,12 +281,12 @@ export default function AdminCategories() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   URL Slug *
                 </label>
-                <input
+                <input aria-label={"URL Slug"}
                   type="text"
                   value={formData.slug}
                   onChange={(e) => setFormData((prev) => ({ ...prev, slug: e.target.value }))}
                   required
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
               </div>
 
@@ -289,11 +294,11 @@ export default function AdminCategories() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Description
                 </label>
-                <textarea
+                <textarea aria-label={"Description"}
                   value={formData.description}
                   onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
                   rows={2}
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
 
@@ -302,11 +307,11 @@ export default function AdminCategories() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Display Order
                   </label>
-                  <input
+                  <input aria-label={"Display Order"}
                     type="number"
                     value={formData.displayOrder}
                     onChange={(e) => setFormData((prev) => ({ ...prev, displayOrder: e.target.value }))}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                   />
                 </div>
 
@@ -314,10 +319,10 @@ export default function AdminCategories() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Status
                   </label>
-                  <select
+                  <select aria-label={"Status"}
                     value={formData.isActive ? 'true' : 'false'}
                     onChange={(e) => setFormData((prev) => ({ ...prev, isActive: e.target.value === 'true' }))}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 bg-white"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
                   >
                     <option value="true">Active</option>
                     <option value="false">Inactive</option>

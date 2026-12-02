@@ -1,5 +1,6 @@
-/** @type {import('tailwindcss').Config} */
+const rgb = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -7,27 +8,25 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: {
-          50: '#f0fdf4',
-          100: '#dcfce7',
-          200: '#bbf7d0',
-          300: '#86efac',
-          400: '#4ade80',
-          500: '#16a34a',
-          600: '#15803d',
-          700: '#166534',
-          800: '#14532d',
-          900: '#052e16',
-        },
+        primary: Object.fromEntries([50,100,200,300,400,500,600,700,800,900,950].map(n => [n, rgb(`primary-${n}`)])),
+        coral: Object.fromEntries([50,100,200,300,400,500,600,700].map(n => [n, rgb(`coral-${n}`)])),
         brand: {
-          orange: '#ff6b35',
-          navy: '#0f172a',
-          slate: '#334155',
-        }
+          indigo: rgb('primary-600'),
+          deep: rgb('primary-900'),
+          coral: rgb('coral-500'),
+          orange: rgb('coral-500'),
+          navy: rgb('navy'),
+          slate: rgb('ink-secondary'),
+        },
+        surface: rgb('surface'), canvas: rgb('canvas'), line: rgb('line'),
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-      }
+        sans: ['Inter', 'Noto Sans Devanagari', 'system-ui', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'Noto Sans Devanagari', 'Inter', 'sans-serif'],
+      },
+      boxShadow: { xs: 'var(--shadow-xs)', sm: 'var(--shadow-sm)', card: 'var(--shadow-card)', float: 'var(--shadow-float)', glow: 'var(--shadow-glow)' },
+      borderRadius: { card: 'var(--radius-card)' },
+      maxWidth: { site: '80rem' },
     },
   },
   plugins: [],

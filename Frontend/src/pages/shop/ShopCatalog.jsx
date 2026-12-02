@@ -1,8 +1,10 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { Package, Plus, Trash2, Edit3, CheckCircle2 } from 'lucide-react';
 import api from '../../services/api';
 
 export default function ShopCatalog({ autoOpenAdd = false }) {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -22,6 +24,7 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
       const res = await api.get('/shops/owner/catalog');
       setItems(res.data || []);
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchCatalog });
       console.error('Failed to load catalog:', err);
     } finally {
       setLoading(false);
@@ -96,6 +99,8 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
     }
   };
 
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -107,7 +112,7 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
         </div>
         <button
           onClick={handleOpenAdd}
-          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center space-x-1"
+          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-xs transition flex items-center space-x-1"
         >
           <Plus className="w-4 h-4" />
           <span>Add Product</span>
@@ -123,7 +128,7 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
           <p className="text-xs text-slate-400">Add products to showcase parts and tools to clients.</p>
           <button
             onClick={handleOpenAdd}
-            className="mt-2 px-4 py-2 bg-primary-600 text-white font-bold text-xs rounded-xl shadow-xs"
+            className="mt-2 px-4 py-2 bg-primary-600 text-white font-semibold text-sm rounded-xl shadow-xs"
           >
             Add Product
           </button>
@@ -137,11 +142,11 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                  <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
                     {item.category}
                   </span>
                   <span
-                    className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                       item.inStock
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         : 'bg-red-50 text-red-700 border border-red-200'
@@ -191,8 +196,8 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
 
             <form onSubmit={handleSave} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Product Name *</label>
-                <input
+                <label className="block text-sm font-semibold text-slate-700 mb-2">Product Name *</label>
+                <input aria-label={"Product Name"}
                   type="text"
                   required
                   value={name}
@@ -204,8 +209,8 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Category</label>
-                  <input
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Category</label>
+                  <input aria-label={"Category"}
                     type="text"
                     required
                     value={category}
@@ -215,8 +220,8 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Unit of Measure</label>
-                  <input
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Unit of Measure</label>
+                  <input aria-label={"Unit of Measure"}
                     type="text"
                     required
                     value={unit}
@@ -228,8 +233,8 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Unit Price (₹) *</label>
-                <input
+                <label className="block text-sm font-semibold text-slate-700 mb-2">Unit Price (₹) *</label>
+                <input aria-label={"Unit Price (₹)"}
                   type="number"
                   required
                   min="1"
@@ -240,8 +245,8 @@ export default function ShopCatalog({ autoOpenAdd = false }) {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Description / Specs</label>
-                <textarea
+                <label className="block text-sm font-semibold text-slate-700 mb-2">Description / Specs</label>
+                <textarea aria-label={"Description / Specs"}
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}

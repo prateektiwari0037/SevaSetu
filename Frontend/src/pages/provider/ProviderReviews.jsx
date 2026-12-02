@@ -1,8 +1,10 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { Star, MessageSquare, Send, CheckCircle2, TrendingUp, ThumbsUp } from 'lucide-react';
 import api from '../../services/api';
 
 export default function ProviderReviews() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [reviewsData, setReviewsData] = useState({
     averageRating: 0,
     totalReviews: 0,
@@ -38,6 +40,7 @@ export default function ProviderReviews() {
         }
       }
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchReviews });
       console.error('Failed to load reviews:', err);
     } finally {
       setLoading(false);
@@ -67,6 +70,8 @@ export default function ProviderReviews() {
   };
 
   const { averageRating, totalReviews, distribution, reviews } = reviewsData;
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   return (
     <div className="space-y-6">
@@ -115,7 +120,7 @@ export default function ProviderReviews() {
                     style={{ width: `${pct}%` }}
                   ></div>
                 </div>
-                <span className="w-10 text-right font-medium text-slate-400 text-[11px]">
+                <span className="w-10 text-right font-medium text-slate-400 text-xs">
                   {count}
                 </span>
               </div>
@@ -148,7 +153,7 @@ export default function ProviderReviews() {
                     <h4 className="font-bold text-slate-900 text-sm">
                       {rev.customer?.fullName || rev.customerId?.fullName || 'Verified Customer'}
                     </h4>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <span className="text-xs text-slate-400 font-mono">
                       {rev.booking?.bookingNumber ? `#${rev.booking.bookingNumber}` : ''}
                       {rev.booking?.service?.name ? ` • ${rev.booking.service.name}` : ''}
                     </span>
@@ -166,7 +171,7 @@ export default function ProviderReviews() {
 
                 {rev.providerReply && (
                   <div className="mt-3 pl-3 border-l-2 border-primary-500 bg-primary-50/50 p-2.5 rounded-r-xl text-xs">
-                    <span className="text-[10px] font-bold text-primary-800 uppercase block">
+                    <span className="text-xs font-bold text-primary-800 uppercase block">
                       Your Response:
                     </span>
                     <p className="text-slate-700 mt-0.5">{rev.providerReply}</p>
@@ -189,7 +194,7 @@ export default function ProviderReviews() {
                   <button
                     onClick={() => handleSendReply(rev.id || rev._id)}
                     disabled={submittingId === (rev.id || rev._id)}
-                    className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-xs"
+                    className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-xs"
                   >
                     Reply
                   </button>

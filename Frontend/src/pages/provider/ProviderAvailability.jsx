@@ -1,8 +1,14 @@
+import { PageLoadError } from '../../components/ui/Feedback';
+import { Alert, LoadingGrid } from '../../components/ui';
 import React, { useState, useEffect } from 'react';
 import { Clock, CheckCircle2, AlertCircle, Save } from 'lucide-react';
 import api from '../../services/api';
+import { normalizeWeeklyAvailability } from '../../utils/customer';
 
 export default function ProviderAvailability() {
+  const [loadFailure, setLoadFailure] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saveError, setSaveError] = useState('');
   const [isAvailable, setIsAvailable] = useState(true);
   const [schedule, setSchedule] = useState([
     { dayOfWeek: 0, dayName: 'Sunday', isAvailable: false, startTime: '09:00', endTime: '18:00' },
@@ -19,14 +25,16 @@ export default function ProviderAvailability() {
 
   useEffect(() => {
     const fetchAvailability = async () => {
+      setLoading(true);
       try {
         const res = await api.get('/providers/profile/me');
         if (res.data) {
           setIsAvailable(res.data.isAvailable);
-          if (res.data.availability?.length > 0) {
+          const weeklyList = normalizeWeeklyAvailability(res.data);
+          if (weeklyList.length > 0) {
             setSchedule((prev) =>
               prev.map((day) => {
-                const match = res.data.availability.find((a) => a.dayOfWeek === day.dayOfWeek);
+                const match = weeklyList.find((a) => a.dayOfWeek === day.dayOfWeek);
                 return match
                   ? {
                       ...day,
@@ -40,7 +48,10 @@ export default function ProviderAvailability() {
           }
         }
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchAvailability });
         console.error('Failed to load availability:', err);
+      } finally {
+        setLoading(false);
       }
     };
     fetchAvailability();
@@ -59,8 +70,10 @@ export default function ProviderAvailability() {
   };
 
   const handleSave = async () => {
+    if (saving) return;
     setSaving(true);
     setSuccess(false);
+    setSaveError('');
     try {
       await api.patch('/providers/availability/my', {
         isAvailable,
@@ -68,11 +81,14 @@ export default function ProviderAvailability() {
       });
       setSuccess(true);
     } catch (err) {
-      alert(err.message || 'Failed to update availability');
+      setSaveError(err.message || 'Failed to update availability');
     } finally {
       setSaving(false);
     }
   };
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+  if (loading) return <LoadingGrid count={3} label="Loading your schedule…" />;
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -86,7 +102,7 @@ export default function ProviderAvailability() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center space-x-1.5"
+          className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-xs transition flex items-center space-x-1.5"
         >
           <Save className="w-4 h-4" />
           <span>{saving ? 'Saving...' : 'Save Schedule'}</span>
@@ -99,6 +115,7 @@ export default function ProviderAvailability() {
           <span>Availability schedule saved successfully!</span>
         </div>
       )}
+      {saveError && <Alert tone="error" title="Schedule could not be saved">{saveError}</Alert>}
 
       {/* Master Toggle */}
       <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
@@ -112,6 +129,7 @@ export default function ProviderAvailability() {
         </div>
         <button
           type="button"
+          aria-pressed={isAvailable}
           onClick={() => setIsAvailable(!isAvailable)}
           className={`px-4 py-2 text-xs font-bold rounded-xl transition ${
             isAvailable
@@ -119,7 +137,7 @@ export default function ProviderAvailability() {
               : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
           }`}
         >
-          {isAvailable ? '🟢 Online & Available' : '🔴 On Leave / Busy'}
+          {isAvailable ? 'Online & Available' : 'On Leave / Busy'}
         </button>
       </div>
 
@@ -146,6 +164,7 @@ export default function ProviderAvailability() {
                   <input
                     type="time"
                     value={slot.startTime}
+                    aria-label={`${slot.dayName} start time`}
                     onChange={(e) => handleTimeChange(slot.dayOfWeek, 'startTime', e.target.value)}
                     className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-800"
                   />
@@ -153,6 +172,7 @@ export default function ProviderAvailability() {
                   <input
                     type="time"
                     value={slot.endTime}
+                    aria-label={`${slot.dayName} end time`}
                     onChange={(e) => handleTimeChange(slot.dayOfWeek, 'endTime', e.target.value)}
                     className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-800"
                   />

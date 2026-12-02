@@ -252,13 +252,27 @@ describe('SevaSetu Member 3 - Service Provider Module PRD Tests', () => {
     assert.equal(res.data.data.documents.length >= 1, true);
   });
 
-  // 4. SERVICE CREATION & FIXED PRICING
-  it('4. Service Creation & Fixed Pricing: should offer a platform service with fixed INR pricing', async () => {
+  // 4. SERVICE CREATION & FIXED PRICING (Restricted before approval, allowed after approval)
+  it('4. Service Creation & Fixed Pricing: should block unapproved provider then allow after approval', async () => {
     // Delete any existing offered service for this provider/service
     await ProviderService.deleteMany({
       providerId: providerProfile._id,
       serviceId: testService._id,
     });
+
+    // Unapproved provider is blocked from adding services
+    const blockedRes = await request('/api/v1/providers/me/services', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${providerToken}` },
+      body: {
+        serviceId: testService._id.toString(),
+        fixedPrice: 550,
+      },
+    });
+    assert.equal(blockedRes.status, 403);
+
+    // Admin approves provider -> now operational services endpoint unlocks
+    await ProviderProfile.findByIdAndUpdate(providerProfile._id, { verificationStatus: 'APPROVED' });
 
     const res = await request('/api/v1/providers/me/services', {
       method: 'POST',

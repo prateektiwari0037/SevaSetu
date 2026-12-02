@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { favoritesApi, isEndpointMissing } from '../services/customerApi';
 import { getId } from '../utils/customer';
+import { AuthContext } from './AuthContext';
 
 const FavoritesContext = createContext(null);
 
@@ -12,6 +13,11 @@ export const normalizeFavorite = (item) => {
 };
 
 export const FavoritesProvider = ({ children }) => {
+  const auth = useContext(AuthContext);
+  const authRole = auth?.user?.role;
+  const isAuthPresent = Boolean(auth);
+  const shouldLoad = !isAuthPresent || (auth?.isAuthenticated && authRole === 'CUSTOMER');
+
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -19,6 +25,11 @@ export const FavoritesProvider = ({ children }) => {
   const [pendingIds, setPendingIds] = useState(() => new Set());
 
   const load = useCallback(async () => {
+    if (!shouldLoad) {
+      setItems([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -31,7 +42,7 @@ export const FavoritesProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [shouldLoad]);
 
   useEffect(() => {
     load();

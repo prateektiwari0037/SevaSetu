@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
+import { LoadingGrid } from './components/ui';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
 // Layouts
 import PublicLayout from './components/layout/PublicLayout';
-import DashboardLayout from './components/layout/DashboardLayout';
+const DashboardLayout = lazy(() => import('./components/layout/DashboardLayout'));
 
 // Customer module providers
 import { FavoritesProvider } from './context/FavoritesContext';
@@ -11,87 +12,77 @@ import { FavoritesProvider } from './context/FavoritesContext';
 // Route Guards
 import { PublicRoute } from './routes/PublicRoute';
 import { ProtectedRoute } from './routes/ProtectedRoute';
-import { RoleBasedRoute } from './routes/RoleBasedRoute';
+import { RoleBasedRoute, VerifiedProviderRoute } from './routes/RoleBasedRoute';
 
 // Public Pages
 import Home from './pages/public/Home';
-import About from './pages/public/About';
-import Services from './pages/public/Services';
-import ServiceDetail from './pages/public/ServiceDetail';
-import Providers from './pages/public/Providers';
-import ProviderDetail from './pages/public/ProviderDetail';
-import Shops from './pages/public/Shops';
-import ShopDetail from './pages/public/ShopDetail';
-import Login from './pages/public/Login';
-import Register from './pages/public/Register';
-import ForgotPassword from './pages/public/ForgotPassword';
-import ResetPassword from './pages/public/ResetPassword';
-import Contact from './pages/public/Contact';
-import PrivacyPolicy from './pages/public/PrivacyPolicy';
-import Terms from './pages/public/Terms';
+const About = lazy(() => import('./pages/public/About'));
+const Services = lazy(() => import('./pages/public/Services'));
+const ServiceDetail = lazy(() => import('./pages/public/ServiceDetail'));
+const Providers = lazy(() => import('./pages/public/Providers'));
+const ProviderDetail = lazy(() => import('./pages/public/ProviderDetail'));
+const Shops = lazy(() => import('./pages/public/Shops'));
+const ShopDetail = lazy(() => import('./pages/public/ShopDetail'));
+const Login = lazy(() => import('./pages/public/Login'));
+const Register = lazy(() => import('./pages/public/Register'));
+const ForgotPassword = lazy(() => import('./pages/public/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/public/ResetPassword'));
+const Contact = lazy(() => import('./pages/public/Contact'));
+const PrivacyPolicy = lazy(() => import('./pages/public/PrivacyPolicy'));
+const Terms = lazy(() => import('./pages/public/Terms'));
 import Forbidden from './pages/public/Forbidden';
-import NotFound from './pages/public/NotFound';
+const NotFound = lazy(() => import('./pages/public/NotFound'));
 
 // Customer Pages
-import CustomerDashboard from './pages/customer/CustomerDashboard';
-import CustomerBookings from './pages/customer/CustomerBookings';
-import BookingDetails from './pages/customer/BookingDetails';
-import BookService from './pages/customer/BookService';
-import CompareQuotations from './pages/customer/CompareQuotations';
-import EmergencyBooking from './pages/customer/EmergencyBooking';
-import Addresses from './pages/customer/Addresses';
-import Favorites from './pages/customer/Favorites';
-import CustomerReviews from './pages/customer/CustomerReviews';
-import CustomerNotifications from './pages/customer/CustomerNotifications';
-import CustomerSubscriptions from './pages/customer/CustomerSubscriptions';
-import CustomerComplaints from './pages/customer/CustomerComplaints';
-import CustomerSupport from './pages/customer/CustomerSupport';
-import CustomerProfile from './pages/customer/CustomerProfile';
-import CustomerSettings from './pages/customer/CustomerSettings';
-import CustomerServices from './pages/customer/CustomerServices';
-import CustomerServiceDetail from './pages/customer/CustomerServiceDetail';
-import CustomerProviders from './pages/customer/CustomerProviders';
-import CustomerProviderDetail from './pages/customer/CustomerProviderDetail';
+const CustomerDashboard = lazy(() => import('./pages/customer/CustomerDashboard'));
+const CustomerBookings = lazy(() => import('./pages/customer/CustomerBookings'));
+const BookingDetails = lazy(() => import('./pages/customer/BookingDetails'));
+const BookService = lazy(() => import('./pages/customer/BookService'));
+const CompareQuotations = lazy(() => import('./pages/customer/CompareQuotations'));
+const EmergencyBooking = lazy(() => import('./pages/customer/EmergencyBooking'));
+const Addresses = lazy(() => import('./pages/customer/Addresses'));
+const Favorites = lazy(() => import('./pages/customer/Favorites'));
+const CustomerReviews = lazy(() => import('./pages/customer/CustomerReviews'));
+const CustomerNotifications = lazy(() => import('./pages/customer/CustomerNotifications'));
+const CustomerSubscriptions = lazy(() => import('./pages/customer/CustomerSubscriptions'));
+const CustomerComplaints = lazy(() => import('./pages/customer/CustomerComplaints'));
+const CustomerSupport = lazy(() => import('./pages/customer/CustomerSupport'));
+const CustomerProfile = lazy(() => import('./pages/customer/CustomerProfile'));
+const CustomerSettings = lazy(() => import('./pages/customer/CustomerSettings'));
+const CustomerServices = lazy(() => import('./pages/customer/CustomerServices'));
+const CustomerServiceDetail = lazy(() => import('./pages/customer/CustomerServiceDetail'));
+const CustomerProviders = lazy(() => import('./pages/customer/CustomerProviders'));
+const CustomerProviderDetail = lazy(() => import('./pages/customer/CustomerProviderDetail'));
 
 // Provider Pages
-import ProviderDashboard from './pages/provider/ProviderDashboard';
-import ProviderOnboarding from './pages/provider/ProviderOnboarding';
-import ProviderBookings from './pages/provider/ProviderBookings';
-import ProviderBookingDetails from './pages/provider/ProviderBookingDetails';
-import ProviderQuotations from './pages/provider/ProviderQuotations';
-import ProviderServices from './pages/provider/ProviderServices';
-import AddProviderService from './pages/provider/AddProviderService';
-import ProviderAvailability from './pages/provider/ProviderAvailability';
-import ProviderEarnings from './pages/provider/ProviderEarnings';
-import ProviderVerification from './pages/provider/ProviderVerification';
-import ProviderReviews from './pages/provider/ProviderReviews';
-import ProviderNotifications from './pages/provider/ProviderNotifications';
-import ProviderProfile from './pages/provider/ProviderProfile';
-import ProviderSettings from './pages/provider/ProviderSettings';
-
-// Shop Owner Pages
-import ShopDashboard from './pages/shop/ShopDashboard';
-import ShopCatalog from './pages/shop/ShopCatalog';
-import ShopInquiries from './pages/shop/ShopInquiries';
-import ShopVerification from './pages/shop/ShopVerification';
-import ShopProfile from './pages/shop/ShopProfile';
-import ShopSettings from './pages/shop/ShopSettings';
+const ProviderDashboard = lazy(() => import('./pages/provider/ProviderDashboard'));
+const ProviderBookings = lazy(() => import('./pages/provider/ProviderBookings'));
+const ProviderBookingDetails = lazy(() => import('./pages/provider/ProviderBookingDetails'));
+const ProviderQuotations = lazy(() => import('./pages/provider/ProviderQuotations'));
+const ProviderServices = lazy(() => import('./pages/provider/ProviderServices'));
+const AddProviderService = lazy(() => import('./pages/provider/AddProviderService'));
+const ProviderAvailability = lazy(() => import('./pages/provider/ProviderAvailability'));
+const ProviderEarnings = lazy(() => import('./pages/provider/ProviderEarnings'));
+const ProviderVerification = lazy(() => import('./pages/provider/ProviderVerification'));
+const ProviderReviews = lazy(() => import('./pages/provider/ProviderReviews'));
+const ProviderNotifications = lazy(() => import('./pages/provider/ProviderNotifications'));
+const ProviderProfile = lazy(() => import('./pages/provider/ProviderProfile'));
+const ProviderSettings = lazy(() => import('./pages/provider/ProviderSettings'));
 
 // Admin Pages
-import AdminDashboard from './pages/admin/AdminDashboard';
-import AdminUsers from './pages/admin/AdminUsers';
-import AdminProviders from './pages/admin/AdminProviders';
-import AdminVerifications from './pages/admin/AdminVerifications';
-import AdminCategories from './pages/admin/AdminCategories';
-import AdminServices from './pages/admin/AdminServices';
-import AdminBookings from './pages/admin/AdminBookings';
-import AdminQuotations from './pages/admin/AdminQuotations';
-import AdminShops from './pages/admin/AdminShops';
-import AdminComplaints from './pages/admin/AdminComplaints';
-import AdminPayments from './pages/admin/AdminPayments';
-import AdminSubscriptions from './pages/admin/AdminSubscriptions';
-import AdminReports from './pages/admin/AdminReports';
-import AdminSettings from './pages/admin/AdminSettings';
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
+const AdminProviders = lazy(() => import('./pages/admin/AdminProviders'));
+const AdminVerifications = lazy(() => import('./pages/admin/AdminVerifications'));
+const AdminCategories = lazy(() => import('./pages/admin/AdminCategories'));
+const AdminServices = lazy(() => import('./pages/admin/AdminServices'));
+const AdminBookings = lazy(() => import('./pages/admin/AdminBookings'));
+const AdminQuotations = lazy(() => import('./pages/admin/AdminQuotations'));
+const AdminComplaints = lazy(() => import('./pages/admin/AdminComplaints'));
+const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
+const AdminSubscriptions = lazy(() => import('./pages/admin/AdminSubscriptions'));
+const AdminReports = lazy(() => import('./pages/admin/AdminReports'));
+const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
 
 /** /customer/book-service?serviceId=X&providerId=Y -> /customer/book/X?providerId=Y */
 function LegacyBookRedirect() {
@@ -105,6 +96,7 @@ function LegacyBookRedirect() {
 
 export default function App() {
   return (
+    <Suspense fallback={<div className="route-loading"><LoadingGrid count={3} label="Loading page…" /></div>}>
     <Routes>
       {/* Public Pages Layout */}
       <Route element={<PublicLayout />}>
@@ -139,6 +131,7 @@ export default function App() {
         />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
 
         {/* Fallbacks under Public Layout */}
         <Route path="/forbidden" element={<Forbidden />} />
@@ -159,7 +152,7 @@ export default function App() {
         <Route path="dashboard" element={<CustomerDashboard />} />
         <Route path="services" element={<CustomerServices />} />
         <Route path="services/:id" element={<CustomerServiceDetail />} />
-        <Route path="providers" element={<CustomerProviders />} />
+        <Route path="providers" element={<Navigate to="/customer/services" replace />} />
         <Route path="providers/:id" element={<CustomerProviderDetail />} />
         <Route path="bookings" element={<CustomerBookings />} />
         <Route path="bookings/:id" element={<BookingDetails />} />
@@ -180,7 +173,7 @@ export default function App() {
         <Route path="settings" element={<CustomerSettings />} />
       </Route>
 
-      {/* Provider Panel */}
+      {/* Provider Panel (Strict Onboarding Verification Guard on operational routes) */}
       <Route
         path="/provider"
         element={
@@ -189,42 +182,26 @@ export default function App() {
           </RoleBasedRoute>
         }
       >
-        <Route index element={<Navigate to="/provider/dashboard" replace />} />
-        <Route path="dashboard" element={<ProviderDashboard />} />
-        <Route path="onboarding" element={<ProviderOnboarding />} />
-        <Route path="bookings" element={<ProviderBookings />} />
-        <Route path="bookings/:id" element={<ProviderBookingDetails />} />
-        <Route path="quotations" element={<ProviderQuotations />} />
-        <Route path="services" element={<ProviderServices />} />
-        <Route path="services/add" element={<AddProviderService />} />
-        <Route path="services/new" element={<AddProviderService />} />
-        <Route path="availability" element={<ProviderAvailability />} />
-        <Route path="earnings" element={<ProviderEarnings />} />
+        <Route index element={<Navigate to="/provider/verification" replace />} />
         <Route path="verification" element={<ProviderVerification />} />
-        <Route path="reviews" element={<ProviderReviews />} />
-        <Route path="notifications" element={<ProviderNotifications />} />
-        <Route path="profile" element={<ProviderProfile />} />
-        <Route path="settings" element={<ProviderSettings />} />
+        <Route path="dashboard" element={<VerifiedProviderRoute><ProviderDashboard /></VerifiedProviderRoute>} />
+        <Route path="onboarding" element={<VerifiedProviderRoute><Navigate to="/provider/profile" replace /></VerifiedProviderRoute>} />
+        <Route path="bookings" element={<VerifiedProviderRoute><ProviderBookings /></VerifiedProviderRoute>} />
+        <Route path="bookings/:id" element={<VerifiedProviderRoute><ProviderBookingDetails /></VerifiedProviderRoute>} />
+        <Route path="quotations" element={<VerifiedProviderRoute><ProviderQuotations /></VerifiedProviderRoute>} />
+        <Route path="services" element={<VerifiedProviderRoute><ProviderServices /></VerifiedProviderRoute>} />
+        <Route path="services/add" element={<VerifiedProviderRoute><AddProviderService /></VerifiedProviderRoute>} />
+        <Route path="services/new" element={<VerifiedProviderRoute><AddProviderService /></VerifiedProviderRoute>} />
+        <Route path="availability" element={<VerifiedProviderRoute><ProviderAvailability /></VerifiedProviderRoute>} />
+        <Route path="earnings" element={<VerifiedProviderRoute><ProviderEarnings /></VerifiedProviderRoute>} />
+        <Route path="reviews" element={<VerifiedProviderRoute><ProviderReviews /></VerifiedProviderRoute>} />
+        <Route path="notifications" element={<VerifiedProviderRoute><ProviderNotifications /></VerifiedProviderRoute>} />
+        <Route path="profile" element={<VerifiedProviderRoute><ProviderProfile /></VerifiedProviderRoute>} />
+        <Route path="settings" element={<VerifiedProviderRoute><ProviderSettings /></VerifiedProviderRoute>} />
       </Route>
 
-      {/* Shop Owner Panel */}
-      <Route
-        path="/shop"
-        element={
-          <RoleBasedRoute allowedRoles={['SHOP_OWNER']}>
-            <DashboardLayout />
-          </RoleBasedRoute>
-        }
-      >
-        <Route index element={<Navigate to="/shop/dashboard" replace />} />
-        <Route path="dashboard" element={<ShopDashboard />} />
-        <Route path="catalog" element={<ShopCatalog />} />
-        <Route path="catalog/new" element={<ShopCatalog autoOpenAdd={true} />} />
-        <Route path="inquiries" element={<ShopInquiries />} />
-        <Route path="verification" element={<ShopVerification />} />
-        <Route path="profile" element={<ShopProfile />} />
-        <Route path="settings" element={<ShopSettings />} />
-      </Route>
+      {/* Legacy Shop Route Fallback */}
+      <Route path="/shop/*" element={<Navigate to="/" replace />} />
 
       {/* Admin Panel */}
       <Route
@@ -244,7 +221,6 @@ export default function App() {
         <Route path="services" element={<AdminServices />} />
         <Route path="bookings" element={<AdminBookings />} />
         <Route path="quotations" element={<AdminQuotations />} />
-        <Route path="shops" element={<AdminShops />} />
         <Route path="complaints" element={<AdminComplaints />} />
         <Route path="payments" element={<AdminPayments />} />
         <Route path="subscriptions" element={<AdminSubscriptions />} />
@@ -255,5 +231,6 @@ export default function App() {
       {/* 404 Catch All */}
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </Suspense>
   );
 }

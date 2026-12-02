@@ -14,13 +14,37 @@ import {
 import ProviderCard from '../../components/customer/ProviderCard';
 import useAsync from '../../hooks/useAsync';
 import { useLanguage } from '../../context/LanguageContext';
-import { catalogApi } from '../../services/customerApi';
+import { useLocationContext } from '../../context/LocationContext';
+import { catalogApi, providerApi } from '../../services/customerApi';
 import { formatCurrency, getId, serviceDuration, serviceWarranty } from '../../utils/customer';
 
 export default function CustomerServiceDetail() {
   const { id } = useParams();
   const { t } = useLanguage();
+  const { location } = useLocationContext();
+
   const { data: service, loading, error, reload } = useAsync(() => catalogApi.service(id), [id]);
+
+  const hasCoordinates =
+    location?.latitude !== undefined &&
+    location?.latitude !== null &&
+    location?.longitude !== undefined &&
+    location?.longitude !== null;
+
+  const nearbySearch = useAsync(
+    async () => {
+      if (!hasCoordinates) return null;
+      const res = await providerApi.search({
+        serviceId: id,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        radiusKm: 10,
+      });
+      return res.providers || [];
+    },
+    [id, hasCoordinates, location?.latitude, location?.longitude],
+    { initialData: null }
+  );
 
   const back = (
     <Link to="/customer/services" className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-primary-700 mb-2">
@@ -47,7 +71,17 @@ export default function CustomerServiceDetail() {
     );
   }
 
-  const providerServices = (service?.providerServices || []).filter((ps) => ps.provider);
+  // Prefer 10 km Haversine search results when customer coordinates are active; fallback to service.providerServices when offline/unmocked
+  const serviceProviderList = (service?.providerServices || []).filter((ps) => ps.provider);
+  const using10KmSearch = hasCoordinates && Array.isArray(nearbySearch.data);
+  const displayItems = using10KmSearch
+    ? nearbySearch.data.map((p) => ({
+        id: getId(p),
+        provider: p,
+        customPrice: p.matchedService?.fixedPrice,
+      }))
+    : serviceProviderList;
+
   const duration = serviceDuration(service);
   const warranty = serviceWarranty(service);
   const sid = getId(service);
@@ -76,7 +110,8 @@ export default function CustomerServiceDetail() {
               </Badge>
             ) : null}
             <Badge tone="blue" icon={Users}>
-              {providerServices.length} verified provider{providerServices.length === 1 ? '' : 's'}
+              {displayItems.length} verified provider{displayItems.length === 1 ? '' : 's'}
+              {using10KmSearch ? ' within 10 km' : ''}
             </Badge>
           </div>
           {Array.isArray(service.inclusions) && service.inclusions.length > 0 && (
@@ -91,7 +126,7 @@ export default function CustomerServiceDetail() {
           )}
         </div>
         <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-          <p className="text-[11px] uppercase font-semibold text-slate-400">{t('fixedPrice')}</p>
+          <p className="text-xs uppercase font-semibold text-slate-400">{t('fixedPrice')}</p>
           <p className="text-2xl font-extrabold text-slate-900">{formatCurrency(service.basePrice)}</p>
           <p className="text-xs text-slate-500 mt-1">
             {t('cashOnService')} · No negotiation. Individual providers may list their own fixed price.
@@ -100,19 +135,33 @@ export default function CustomerServiceDetail() {
       </Card>
 
       <section aria-labelledby="service-providers-heading">
-        <h2 id="service-providers-heading" className="text-base font-bold text-slate-900 mb-3">
-          {t('selectProvider')}
-        </h2>
-        {providerServices.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 id="service-providers-heading" className="text-base font-bold text-slate-900">
+            {t('selectProvider')}
+            {using10KmSearch && <span className="text-xs font-medium text-primary-700 ml-2">(Within 10 km, nearest first)</span>}
+          </h2>
+        </div>
+
+        {using10KmSearch && nearbySearch.loading ? (
+          <LoadingGrid count={3} />
+        ) : displayItems.length === 0 ? (
           <EmptyState
             icon={Users}
-            title="No providers currently available for this service"
-            description="You can still place a request — an available verified provider can accept it."
-            action={<LinkButton to={`/customer/book/${sid}`}>{t('cBookNow')}</LinkButton>}
+            title={
+              using10KmSearch
+                ? 'No verified providers are currently available within 10 km for this service.'
+                : 'No providers currently available for this service'
+            }
+            description={
+              using10KmSearch
+                ? 'Try changing your active service location above or choosing another service.'
+                : 'You can still place a request — an available verified provider can accept it.'
+            }
+            action={<LinkButton to="/customer/services">{t('servicesTitle')}</LinkButton>}
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            {providerServices.map((ps) => {
+            {displayItems.map((ps) => {
               const price = ps.customPrice ?? service.basePrice;
               const pid = getId(ps.provider);
               return (

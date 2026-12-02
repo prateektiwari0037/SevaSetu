@@ -9,7 +9,7 @@ const complaintMessageSchema = new mongoose.Schema(
     },
     senderRole: {
       type: String,
-      enum: ['CUSTOMER', 'PROVIDER', 'SHOP_OWNER', 'ADMIN'],
+      enum: ['CUSTOMER', 'PROVIDER', 'ADMIN'],
       default: 'CUSTOMER',
     },
     message: {

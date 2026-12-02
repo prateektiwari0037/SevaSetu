@@ -4,13 +4,42 @@ import { reviewApi } from '../../services/customerApi';
 
 export const isDuplicateReviewError = (err) => /already/i.test(err?.message || '') || err?.status === 409;
 
-/** Rating + comment form for a completed booking. Calls onSubmitted(review) on success. */
-export default function ReviewForm({ bookingId, onSubmitted, onCancel }) {
+const CRITERIA_LABELS = {
+  CUSTOMER_TO_PROVIDER: [
+    { key: 'quality', label: 'Service Quality' },
+    { key: 'professionalism', label: 'Professionalism' },
+    { key: 'punctuality', label: 'Punctuality' },
+  ],
+  PROVIDER_TO_CUSTOMER: [
+    { key: 'communication', label: 'Communication' },
+    { key: 'cooperation', label: 'Cooperation' },
+    { key: 'readiness', label: 'Service Readiness' },
+  ],
+};
+
+/**
+ * Two-way rating + optional comment form for a completed booking.
+ * Calls onSubmitted(review) on success.
+ */
+export default function ReviewForm({
+  bookingId,
+  direction = 'CUSTOMER_TO_PROVIDER',
+  onSubmitted,
+  onCancel,
+}) {
   const [rating, setRating] = useState(0);
+  const [criteria, setCriteria] = useState({});
   const [comment, setComment] = useState('');
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const fields = CRITERIA_LABELS[direction] || CRITERIA_LABELS.CUSTOMER_TO_PROVIDER;
+  const headingText = direction === 'PROVIDER_TO_CUSTOMER' ? 'Rate Your Customer' : 'Rate Your Provider';
+  const hintText =
+    direction === 'PROVIDER_TO_CUSTOMER'
+      ? 'Share feedback on communication, cooperation, and site readiness (optional)'
+      : 'Share details about the service quality, professionalism, and punctuality (optional)';
 
   const submit = async (e) => {
     e.preventDefault();
@@ -24,8 +53,14 @@ export default function ReviewForm({ bookingId, onSubmitted, onCancel }) {
     setSubmitting(true);
     setServerError(null);
     try {
-      const review = await reviewApi.submit({ bookingId, rating, comment: comment.trim() });
-      onSubmitted?.(review || { bookingId, rating, comment: comment.trim() });
+      const hasCriteria = Object.keys(criteria).length > 0;
+      const review = await reviewApi.submit({
+        bookingId,
+        rating,
+        comment: comment.trim(),
+        ...(hasCriteria ? { criteriaRatings: { ...criteria, overall: rating } } : {}),
+      });
+      onSubmitted?.(review || { bookingId, rating, comment: comment.trim(), reviewDirection: direction });
     } catch (err) {
       setServerError(err);
     } finally {
@@ -34,19 +69,55 @@ export default function ReviewForm({ bookingId, onSubmitted, onCancel }) {
   };
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-3" aria-label="Review form">
+    <form onSubmit={submit} noValidate className="space-y-4" aria-label={headingText}>
       {serverError && (
         <Alert tone={isDuplicateReviewError(serverError) ? 'warning' : 'error'} title={isDuplicateReviewError(serverError) ? 'Already reviewed' : 'Review not submitted'}>
           {serverError.message}
         </Alert>
       )}
-      <RatingInput value={rating} onChange={(v) => { setRating(v); setErrors((x) => ({ ...x, rating: undefined })); }} error={errors.rating} name={`rating-${bookingId}`} />
+
+      <RatingInput
+        label={`${headingText} (Overall Experience)`}
+        value={rating}
+        onChange={(v) => {
+          setRating(v);
+          setErrors((x) => ({ ...x, rating: undefined }));
+        }}
+        error={errors.rating}
+        name={`rating-${direction}-${bookingId}`}
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-100">
+        {fields.map(({ key, label }) => (
+          <div key={key}>
+            <span className="block text-xs font-semibold text-slate-600 mb-1">{label}</span>
+            <div className="flex gap-1">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setCriteria((c) => ({ ...c, [key]: star }))}
+                  aria-label={`${label} ${star} stars`}
+                  className={`px-1.5 py-0.5 rounded text-xs font-bold border transition ${
+                    (criteria[key] || 0) >= star
+                      ? 'bg-amber-100 border-amber-300 text-amber-700'
+                      : 'bg-white border-slate-200 text-slate-400'
+                  }`}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
       <TextArea
         label="Your review"
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         error={errors.comment}
-        hint="Share details about the quality, punctuality and behaviour (optional)"
+        hint={hintText}
         maxLength={1000}
         rows={3}
       />

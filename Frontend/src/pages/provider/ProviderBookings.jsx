@@ -1,9 +1,13 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CalendarCheck, Clock, CheckCircle2, AlertCircle, ArrowRight, Phone } from 'lucide-react';
 import api from '../../services/api';
+import { paymentMethodLabel } from '../../utils/customer';
 
 export default function ProviderBookings() {
+  const [loadFailure, setLoadFailure] = useState(null);
+  const navigate = useNavigate();
   const [bookings, setBookings] = useState([]);
   const [activeTab, setActiveTab] = useState('ALL');
   const [loading, setLoading] = useState(true);
@@ -15,6 +19,7 @@ export default function ProviderBookings() {
       const res = await api.get(url);
       setBookings(Array.isArray(res.data) ? res.data : (res.data?.bookings || []));
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchBookings });
       console.error('Failed to load bookings:', err);
     } finally {
       setLoading(false);
@@ -46,8 +51,8 @@ export default function ProviderBookings() {
   const handleCompleteWork = async (id) => {
     if (!window.confirm('Mark this service job as completed? This will activate the 30-day warranty.')) return;
     try {
-      await api.patch(`/bookings/${id}/complete`);
-      fetchBookings();
+      await api.patch(`/bookings/${id}/complete`, { cashCollected: false });
+      navigate(`/provider/bookings/${id}?receivePayment=1`);
     } catch (err) {
       alert(err.message || 'Failed to complete work');
     }
@@ -68,13 +73,15 @@ export default function ProviderBookings() {
       case 'ACCEPTED':
         return 'bg-blue-50 text-blue-700 border-blue-200';
       case 'IN_PROGRESS':
-        return 'bg-purple-50 text-purple-700 border-purple-200';
+        return 'bg-primary-50 text-primary-700 border-primary-200';
       case 'COMPLETED':
         return 'bg-emerald-50 text-emerald-700 border-emerald-200';
       default:
         return 'bg-slate-100 text-slate-600';
     }
   };
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   return (
     <div className="space-y-6">
@@ -119,13 +126,13 @@ export default function ProviderBookings() {
               <div>
                 <div className="flex items-start justify-between">
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">
+                    <span className="text-xs font-bold text-slate-400 uppercase">
                       #{booking.bookingNumber} • {booking.bookingType}
                     </span>
                     <h3 className="font-bold text-slate-900 text-base">{booking.service?.name}</h3>
                   </div>
                   <span
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${statusColor(
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full border ${statusColor(
                       booking.status
                     )}`}
                   >
@@ -152,14 +159,27 @@ export default function ProviderBookings() {
               </div>
 
               {/* Status Actions */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                <span className="text-sm font-extrabold text-slate-900">₹{booking.totalAmount}</span>
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-extrabold text-slate-900">₹{booking.totalAmount}</span>
+                  {booking.status === 'COMPLETED' && (
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                        booking.isPaid
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                      }`}
+                    >
+                      {booking.isPaid ? `Paid • ${paymentMethodLabel(booking.paymentMethod)}` : 'Payment Pending'}
+                    </span>
+                  )}
+                </div>
 
-                <div className="flex space-x-2">
+                <div className="flex flex-wrap gap-2">
                   {booking.status === 'PENDING' && (
                     <button
                       onClick={() => handleAccept(booking.id)}
-                      className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-xs"
+                      className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-xs"
                     >
                       Accept
                     </button>
@@ -168,7 +188,7 @@ export default function ProviderBookings() {
                   {booking.status === 'ACCEPTED' && (
                     <button
                       onClick={() => handleStartWork(booking.id)}
-                      className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-xs"
+                      className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-xs"
                     >
                       Start Work
                     </button>
@@ -177,14 +197,23 @@ export default function ProviderBookings() {
                   {booking.status === 'IN_PROGRESS' && (
                     <button
                       onClick={() => handleCompleteWork(booking.id)}
-                      className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs"
+                      className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-xs"
                     >
                       Complete Work
                     </button>
                   )}
 
+                  {booking.status === 'COMPLETED' && !booking.isPaid && (
+                    <Link
+                      to={`/provider/bookings/${booking.id || booking._id}?receivePayment=1`}
+                      className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-xs rounded-xl shadow-xs transition"
+                    >
+                      Receive Payment
+                    </Link>
+                  )}
+
                   <Link
-                    to={`/provider/bookings/${booking.id}`}
+                    to={`/provider/bookings/${booking.id || booking._id}`}
                     className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition"
                   >
                     Details

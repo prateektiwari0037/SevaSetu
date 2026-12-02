@@ -1,8 +1,10 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { FileText, Send, CheckCircle2, Clock, Star, AlertCircle } from 'lucide-react';
 import api from '../../services/api';
 
 export default function ProviderQuotations() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [openRequests, setOpenRequests] = useState([]);
   const [myQuotations, setMyQuotations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +28,7 @@ export default function ProviderQuotations() {
       setOpenRequests(reqRes.data || []);
       setMyQuotations(myQuotesRes.data || []);
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchData });
       console.error('Failed to load quotations:', err);
     } finally {
       setLoading(false);
@@ -68,6 +71,8 @@ export default function ProviderQuotations() {
     }
   };
 
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+
   return (
     <div className="space-y-8">
       <div>
@@ -109,10 +114,10 @@ export default function ProviderQuotations() {
               >
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-bold uppercase text-primary-700 bg-primary-50 px-2.5 py-0.5 rounded">
+                    <span className="text-xs font-bold uppercase text-primary-700 bg-primary-50 px-2.5 py-0.5 rounded">
                       {req.service?.name}
                     </span>
-                    <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                    <span className="text-xs font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded-full">
                       {req._count?.quotations || req.quotations?.length || 0} bids received
                     </span>
                   </div>
@@ -135,7 +140,7 @@ export default function ProviderQuotations() {
                 <div className="pt-3 border-t border-slate-100">
                   <button
                     onClick={() => handleOpenQuoteModal(req)}
-                    className="w-full py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center space-x-1.5"
+                    className="w-full py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-xs transition flex items-center justify-center space-x-1.5"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Submit Price Quotation</span>
@@ -163,7 +168,7 @@ export default function ProviderQuotations() {
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <span className="text-[10px] font-bold uppercase text-slate-400">
+                    <span className="text-xs font-bold uppercase text-slate-400">
                       Req #{quote.serviceRequest?.requestNumber}
                     </span>
                     <h4 className="font-bold text-slate-900 text-sm mt-0.5">
@@ -171,7 +176,7 @@ export default function ProviderQuotations() {
                     </h4>
                   </div>
                   <span
-                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                    className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                       quote.status === 'SELECTED'
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         : quote.status === 'NOT_SELECTED'
@@ -185,11 +190,11 @@ export default function ProviderQuotations() {
 
                 <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl text-xs">
                   <div>
-                    <span className="text-[10px] text-slate-400 uppercase font-bold block">Quoted Price</span>
+                    <span className="text-xs text-slate-400 uppercase font-bold block">Quoted Price</span>
                     <span className="text-base font-extrabold text-slate-900">₹{quote.quotedAmount}</span>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] text-slate-400 uppercase font-bold block">Est. Duration</span>
+                    <span className="text-xs text-slate-400 uppercase font-bold block">Est. Duration</span>
                     <span className="font-bold text-slate-800">{quote.estimatedDuration}</span>
                   </div>
                 </div>
@@ -218,10 +223,10 @@ export default function ProviderQuotations() {
 
             <form onSubmit={handleSubmitQuote} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Quoted Total Amount (₹) *
                 </label>
-                <input
+                <input aria-label={"Quoted Total Amount (₹)"}
                   type="number"
                   required
                   min="50"
@@ -233,10 +238,10 @@ export default function ProviderQuotations() {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Estimated Completion Time *
                 </label>
-                <input
+                <input aria-label={"Estimated Completion Time"}
                   type="text"
                   required
                   value={estimatedDuration}
@@ -247,10 +252,10 @@ export default function ProviderQuotations() {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Scope of Work & Notes
                 </label>
-                <textarea
+                <textarea aria-label={"Scope of Work & Notes"}
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}

@@ -13,103 +13,94 @@ vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), patc
 
 const servicesCalls = () => apiMock().get.mock.calls.filter(([url]) => url === '/services');
 
-describe('service discovery', () => {
+describe('service discovery (search providers by service)', () => {
   beforeEach(() => {
     loginAs();
     mockApi({
       'GET /categories': categories,
-      'GET /services': (cfg) => {
-        const p = cfg?.params || {};
-        let list = services;
-        if (p.categoryId) list = list.filter((s) => s.categoryId === p.categoryId);
-        if (p.search) list = list.filter((s) => s.name.toLowerCase().includes(p.search.toLowerCase()));
-        return Promise.resolve({ success: true, data: list });
-      },
+      'GET /services': services,
       'GET /providers/nearby': [providerA, providerB],
+      'GET /providers/search': { data: [providerA], meta: { total: 1 } },
     });
   });
 
-  it('shows a loading skeleton, then service cards with fixed prices', async () => {
-    renderPage(<CustomerServices />, { route: '/customer/services', path: '/customer/services' });
-    expect(screen.getByRole('status')).toHaveTextContent(/loading services/i);
-    expect(await screen.findByRole('heading', { name: 'Ceiling Fan Repair' })).toBeInTheDocument();
-    expect(screen.getByText('₹299')).toBeInTheDocument();
-    expect(screen.getByText(/2 services found/i)).toBeInTheDocument();
+  it('shows a loading skeleton, then renders providers offering services', async () => {
+    renderPage(
+      <FavoritesProvider>
+        <CustomerServices />
+      </FavoritesProvider>,
+      { route: '/customer/services', path: '/customer/services' }
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(/searching providers/i);
+    expect(await screen.findByRole('link', { name: 'Sharma Electricals' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Meera Patil' })).toBeInTheDocument();
+    expect(screen.getByText(/2 providers found/i)).toBeInTheDocument();
   });
 
-  it('sends search and price filters to GET /services and stores them in the URL', async () => {
+  it('searches providers by typed service keyword and stores search filter in URL', async () => {
     const user = userEvent.setup();
     renderPage(<CustomerServices />, { route: '/customer/services', path: '/customer/services' });
-    await screen.findByRole('heading', { name: 'Ceiling Fan Repair' });
+    await screen.findByRole('link', { name: 'Sharma Electricals' });
 
-    await user.type(screen.getByRole('searchbox'), 'tap');
-    await user.type(screen.getByLabelText(/max price/i), '250');
+    await user.type(screen.getByRole('searchbox'), 'Tap Leakage');
     await user.click(screen.getByRole('button', { name: /^search$/i }));
 
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Ceiling Fan Repair' })).not.toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: 'Tap Leakage Fix' })).toBeInTheDocument();
-    expect(servicesCalls().at(-1)[1].params).toEqual({ search: 'tap', maxPrice: '250' });
-    expect(currentLocation()).toContain('search=tap');
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Sharma Electricals' })).not.toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Meera Patil' })).toBeInTheDocument();
+    expect(currentLocation()).toContain('search=Tap');
   });
 
-  it('filters by category via the quick chips', async () => {
+  it('filters providers by category via the quick chips', async () => {
     const user = userEvent.setup();
     renderPage(<CustomerServices />, { route: '/customer/services', path: '/customer/services' });
-    await screen.findByRole('heading', { name: 'Ceiling Fan Repair' });
+    await screen.findByRole('link', { name: 'Sharma Electricals' });
     await user.click(screen.getByRole('button', { name: 'Plumber', pressed: false }));
-    await waitFor(() => expect(servicesCalls().at(-1)[1].params).toEqual({ categoryId: 'c-plumb' }));
-    expect(await screen.findByRole('heading', { name: 'Tap Leakage Fix' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Sharma Electricals' })).not.toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Meera Patil' })).toBeInTheDocument();
   });
 
-  it('applies city / PIN / rating / verified filters through eligible providers', async () => {
-    renderPage(<CustomerServices />, {
-      route: '/customer/services?city=pune&pincode=411038&minRating=4&verified=1',
-      path: '/customer/services',
-    });
-    expect(await screen.findByRole('heading', { name: 'Tap Leakage Fix' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Ceiling Fan Repair' })).not.toBeInTheDocument();
-    const providerCall = apiMock().get.mock.calls.find(([url]) => url === '/providers/nearby');
-    expect(providerCall[1].params).toEqual({ pincode: '411038', minRating: '4' });
-  });
-
-  it('rejects an invalid price range', async () => {
+  it('filters providers by selecting a specific service from dropdown', async () => {
     const user = userEvent.setup();
     renderPage(<CustomerServices />, { route: '/customer/services', path: '/customer/services' });
-    await screen.findByRole('heading', { name: 'Ceiling Fan Repair' });
-    await user.type(screen.getByLabelText(/min price/i), '500');
-    await user.type(screen.getByLabelText(/max price/i), '100');
-    await user.click(screen.getByRole('button', { name: /^apply$/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/min price cannot be greater/i);
+    await screen.findByRole('link', { name: 'Sharma Electricals' });
+    await user.selectOptions(screen.getByLabelText(/filter by specific service/i), 's-fan');
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Meera Patil' })).not.toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Sharma Electricals' })).toBeInTheDocument();
   });
 
-  it('paginates results (9 per page)', async () => {
-    const many = Array.from({ length: 12 }, (_, i) => ({ ...services[0], id: `s${i}`, name: `Service ${i + 1}` }));
-    mockApi({ 'GET /categories': [], 'GET /services': many });
+  it('paginates provider results (9 per page)', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      ...providerA,
+      id: `p-${i}`,
+      businessName: `Provider ${i + 1}`,
+    }));
+    mockApi({ 'GET /categories': [], 'GET /services': [], 'GET /providers/nearby': many });
     const user = userEvent.setup();
     renderPage(<CustomerServices />, { route: '/customer/services', path: '/customer/services' });
-    expect(await screen.findByRole('heading', { name: 'Service 1' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Service 10' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Provider 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Provider 10' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(await screen.findByRole('heading', { name: 'Service 10' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Provider 10' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows an empty state and an error state with retry', async () => {
-    mockApi({ 'GET /categories': [], 'GET /services': [] });
+    mockApi({ 'GET /categories': [], 'GET /services': [], 'GET /providers/nearby': [] });
     const { unmount } = renderPage(<CustomerServices />, { route: '/customer/services', path: '/customer/services' });
-    expect(await screen.findByText(/no services match your filters/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no providers match your filters/i)).toBeInTheDocument();
     unmount();
 
     let calls = 0;
     mockApi({
       'GET /categories': [],
-      'GET /services': () => (++calls === 1 ? fail('Server down', 500) : Promise.resolve({ success: true, data: services })),
+      'GET /services': [],
+      'GET /providers/nearby': () => (++calls === 1 ? fail('Server down', 500) : Promise.resolve({ success: true, data: [providerA] })),
     });
     const user = userEvent.setup();
     renderPage(<CustomerServices />, { route: '/customer/services', path: '/customer/services' });
     expect(await screen.findByText('Server down')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /retry/i }));
-    expect(await screen.findByRole('heading', { name: 'Ceiling Fan Repair' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sharma Electricals' })).toBeInTheDocument();
   });
 
   it('service detail lists eligible providers with their fixed price and a booking link', async () => {
@@ -152,7 +143,7 @@ describe('provider discovery', () => {
     );
     const card = (await screen.findByRole('link', { name: 'Sharma Electricals' })).closest('article');
     expect(within(card).getByLabelText('Rated 4.7 out of 5')).toBeInTheDocument();
-    expect(within(card).getByText('Verified')).toBeInTheDocument();
+    expect(within(card).getByText('Verified Provider')).toBeInTheDocument();
     expect(within(card).getByText(/6 yrs experience/)).toBeInTheDocument();
     expect(within(card).getByText(/Andheri, Mumbai · PIN 400053/)).toBeInTheDocument();
     expect(within(card).getByText('₹349')).toBeInTheDocument();

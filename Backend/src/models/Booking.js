@@ -169,7 +169,7 @@ const bookingSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ['CASH_ON_SERVICE', 'PAY_LATER', 'CASH'],
+      enum: ['CASH_ON_SERVICE', 'PAY_LATER', 'CASH', 'UPI', 'QR', 'NETBANKING'],
       default: 'CASH_ON_SERVICE',
       index: true,
     },

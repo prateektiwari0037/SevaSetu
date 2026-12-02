@@ -15,6 +15,7 @@ import Review from './Review.js';
 import Warranty from './Warranty.js';
 import Complaint from './Complaint.js';
 import Notification from './Notification.js';
+import Favorite from './Favorite.js';
 import Product from './Product.js';
 import ShopInquiry from './ShopInquiry.js';
 import EmergencyRequest from './EmergencyRequest.js';
@@ -41,6 +42,7 @@ export {
   Warranty,
   Complaint,
   Notification,
+  Favorite,
   Product,
   ShopInquiry,
   EmergencyRequest,

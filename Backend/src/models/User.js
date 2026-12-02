@@ -20,9 +20,15 @@ const userSchema = new mongoose.Schema(
     },
     mobile: {
       type: String,
-      required: [true, 'Mobile number is required'],
       unique: true,
+      sparse: true,
       trim: true,
+      index: true,
+    },
+    googleId: {
+      type: String,
+      default: null,
+      sparse: true,
       index: true,
     },
     passwordHash: {
@@ -32,13 +38,13 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['CUSTOMER', 'PROVIDER', 'SHOP_OWNER', 'ADMIN'],
+      enum: ['CUSTOMER', 'PROVIDER', 'ADMIN'],
       default: 'CUSTOMER',
       index: true,
     },
     accountStatus: {
       type: String,
-      enum: ['ACTIVE', 'SUSPENDED', 'DISABLED'],
+      enum: ['PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DISABLED'],
       default: 'ACTIVE',
       index: true,
     },

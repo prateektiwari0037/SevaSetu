@@ -82,7 +82,7 @@ export default function DiscoveryFilters({
             aria-controls="discovery-filter-fields"
           >
             <span className="sr-only sm:not-sr-only">{t('filters')}</span>
-            {activeCount > 0 && <span className="ml-0.5 text-[10px] bg-primary-100 text-primary-700 rounded px-1">{activeCount}</span>}
+            {activeCount > 0 && <span className="ml-0.5 text-xs bg-primary-100 text-primary-700 rounded px-1">{activeCount}</span>}
           </Button>
         </div>
 

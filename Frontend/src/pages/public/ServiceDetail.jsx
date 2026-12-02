@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
@@ -13,6 +14,7 @@ import {
 import api from '../../services/api';
 
 export default function ServiceDetail() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const { id } = useParams();
   const [service, setService] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -23,6 +25,7 @@ export default function ServiceDetail() {
         const res = await api.get(`/services/${id}`);
         setService(res.data);
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchService });
         console.error('Failed to load service:', err);
       } finally {
         setLoading(false);
@@ -30,6 +33,8 @@ export default function ServiceDetail() {
     };
     fetchService();
   }, [id]);
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   if (loading) {
     return (
@@ -76,20 +81,20 @@ export default function ServiceDetail() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
             <div>
-              <span className="block text-[10px] text-slate-400 font-bold uppercase">Estimated Duration</span>
+              <span className="block text-xs text-slate-400 font-bold uppercase">Estimated Duration</span>
               <span className="text-sm font-bold text-slate-800 flex items-center mt-0.5">
                 <Clock className="w-3.5 h-3.5 text-slate-400 mr-1" />
                 {service.estimatedDurationMinutes} Minutes
               </span>
             </div>
             <div>
-              <span className="block text-[10px] text-slate-400 font-bold uppercase">Pricing Type</span>
+              <span className="block text-xs text-slate-400 font-bold uppercase">Pricing Type</span>
               <span className="text-sm font-bold text-slate-800 mt-0.5 capitalize">
                 {service.priceType} Charge
               </span>
             </div>
             <div>
-              <span className="block text-[10px] text-slate-400 font-bold uppercase">Standard Base Price</span>
+              <span className="block text-xs text-slate-400 font-bold uppercase">Standard Base Price</span>
               <span className="text-xl font-extrabold text-primary-600 mt-0.5">
                 ₹{service.basePrice}
               </span>
@@ -107,7 +112,7 @@ export default function ServiceDetail() {
           <div className="space-y-2">
             <Link
               to={`/customer/book-service?serviceId=${service.id}`}
-              className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-md shadow-primary-500/20 transition flex items-center justify-center space-x-2"
+              className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-primary-500/20 transition flex items-center justify-center space-x-2"
             >
               <span>Book Instant Service</span>
               <ArrowRight className="w-4 h-4" />
@@ -122,8 +127,8 @@ export default function ServiceDetail() {
             </Link>
           </div>
 
-          <p className="text-[11px] text-slate-500 text-center leading-normal">
-            No cancellation charges before technician dispatch. Transparent pricing guaranteed.
+          <p className="text-xs text-slate-500 text-center leading-normal">
+            Review the service details and applicable charges before confirming your booking.
           </p>
         </div>
       </div>
@@ -171,7 +176,7 @@ export default function ServiceDetail() {
                           {provider.businessName || provider.primaryCategory}
                         </p>
                       </div>
-                      <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                         <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" /> Verified
                       </span>
                     </div>
@@ -179,7 +184,7 @@ export default function ServiceDetail() {
                     <div className="flex items-center space-x-3 text-xs text-slate-500 my-2.5">
                       <div className="flex items-center text-amber-500 font-bold">
                         <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 mr-1" />
-                        <span>{provider.ratingAverage || 5.0}</span>
+                        <span>{provider.ratingAverage || 'New'}</span>
                       </div>
                       <span>•</span>
                       <span>{provider.experienceYears} Years Exp</span>
@@ -192,7 +197,7 @@ export default function ServiceDetail() {
 
                   <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold">Service Rate</span>
+                      <span className="text-xs text-slate-400 uppercase font-semibold">Service Rate</span>
                       <p className="text-base font-extrabold text-slate-900">
                         ₹{ps.customPrice || service.basePrice}
                       </p>

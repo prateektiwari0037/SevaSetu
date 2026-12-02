@@ -8,6 +8,7 @@ import useUrlFilters from '../../hooks/useUrlFilters';
 import { useLanguage } from '../../context/LanguageContext';
 import { catalogApi, providerApi } from '../../services/customerApi';
 import { getId, isProviderVerified, paginate, providerStartingPrice } from '../../utils/customer';
+import { useLocationContext } from '../../context/LocationContext';
 
 const PAGE_SIZE = 9;
 const DEFAULTS = {
@@ -41,10 +42,19 @@ export function applyProviderClientFilters(providers, f) {
 
 export default function CustomerProviders() {
   const { t } = useLanguage();
+  const { location } = useLocationContext();
   const [filters, setFilters, resetFilters] = useUrlFilters(DEFAULTS);
   const categories = useAsync(() => catalogApi.categories(), [], { initialData: [] });
 
-  const serverKey = JSON.stringify([filters.search, filters.category, filters.pincode, filters.minRating, filters.available]);
+  const serverKey = JSON.stringify([
+    filters.search,
+    filters.category,
+    filters.pincode,
+    filters.minRating,
+    filters.available,
+    location?.latitude,
+    location?.longitude,
+  ]);
   const providers = useAsync(
     () =>
       providerApi.list({
@@ -53,6 +63,9 @@ export default function CustomerProviders() {
         pincode: filters.pincode,
         minRating: filters.minRating,
         isAvailable: filters.available ? 'true' : undefined,
+        ...(location?.latitude !== undefined && location?.latitude !== null && location?.longitude !== undefined && location?.longitude !== null
+          ? { latitude: location.latitude, longitude: location.longitude }
+          : {}),
       }),
     [serverKey],
     { initialData: [] }

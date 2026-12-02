@@ -1,9 +1,11 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Plus, CheckCircle2, AlertCircle } from 'lucide-react';
 import api from '../../services/api';
 
 export default function AddProviderService() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const navigate = useNavigate();
 
   const [categories, setCategories] = useState([]);
@@ -27,6 +29,7 @@ export default function AddProviderService() {
         setCategories(catRes.data || []);
         setAllServices(servRes.data || []);
       } catch (err) {
+      setLoadFailure({ error: err, retry: fetchData });
         console.error(err);
       } finally {
         setLoading(false);
@@ -67,6 +70,8 @@ export default function AddProviderService() {
     }
   };
 
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
+
   return (
     <div className="max-w-xl mx-auto space-y-6">
       <Link
@@ -93,8 +98,8 @@ export default function AddProviderService() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Filter by Category</label>
-            <select
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Filter by Category</label>
+            <select aria-label={"Filter by Category"}
               value={selectedCategoryId}
               onChange={(e) => {
                 setSelectedCategoryId(e.target.value);
@@ -112,8 +117,8 @@ export default function AddProviderService() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Select Service *</label>
-            <select
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Select Service *</label>
+            <select aria-label={"Select Service"}
               required
               value={selectedServiceId}
               onChange={(e) => handleServiceChange(e.target.value)}
@@ -130,8 +135,8 @@ export default function AddProviderService() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Your Custom Price Rate (₹) *</label>
-              <input
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Your Custom Price Rate (₹) *</label>
+              <input aria-label={"Your Custom Price Rate (₹)"}
                 type="number"
                 required
                 min="50"
@@ -142,8 +147,8 @@ export default function AddProviderService() {
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Experience in this skill (months)</label>
-              <input
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Experience in this skill (months)</label>
+              <input aria-label={"Experience in this skill (months)"}
                 type="number"
                 min="1"
                 value={experienceMonths}

@@ -1,3 +1,4 @@
+import { PageLoadError } from '../../components/ui/Feedback';
 import React, { useState, useEffect } from 'react';
 import {
   Layers,
@@ -16,6 +17,7 @@ import {
 import api from '../../services/api';
 
 export default function AdminSubscriptions() {
+  const [loadFailure, setLoadFailure] = useState(null);
   const [activeTab, setActiveTab] = useState('plans'); // 'plans' | 'subscribers'
   const [plans, setPlans] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
@@ -42,11 +44,12 @@ export default function AdminSubscriptions() {
     try {
       const [plansRes, subsRes] = await Promise.all([
         api.get('/subscription-plans').catch(() => api.get('/plans')),
-        api.get('/admin/subscriptions').catch(() => ({ data: [] })),
+        api.get('/admin/subscriptions'),
       ]);
       setPlans(Array.isArray(plansRes.data) ? plansRes.data : []);
       setSubscriptions(Array.isArray(subsRes.data) ? subsRes.data : []);
     } catch (err) {
+      setLoadFailure({ error: err, retry: fetchData });
       console.error('Failed to load subscriptions data:', err);
     } finally {
       setLoading(false);
@@ -112,6 +115,8 @@ export default function AdminSubscriptions() {
       setApprovingId(null);
     }
   };
+
+  if (loadFailure) return <PageLoadError error={loadFailure.error} onRetry={() => { setLoadFailure(null); loadFailure.retry(); }} />;
 
   return (
     <div className="space-y-6">
@@ -196,7 +201,7 @@ export default function AdminSubscriptions() {
                 className="bg-white p-6 rounded-3xl border border-slate-100 shadow-xs flex flex-col justify-between space-y-6 hover:shadow-md transition-shadow relative overflow-hidden"
               >
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary-600 bg-primary-50 px-2.5 py-1 rounded-full">
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary-600 bg-primary-50 px-2.5 py-1 rounded-full">
                     {p.tier || p.category}
                   </span>
 
@@ -214,7 +219,7 @@ export default function AdminSubscriptions() {
                   </div>
 
                   <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
-                    <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
                       Plan Features:
                     </span>
                     {p.features && p.features.length > 0 ? (
@@ -230,7 +235,7 @@ export default function AdminSubscriptions() {
                   </div>
                 </div>
 
-                <div className="pt-2 text-center text-slate-400 text-[11px]">
+                <div className="pt-2 text-center text-slate-400 text-xs">
                   Plan Identifier: <span className="font-mono text-slate-600">{p.slug}</span>
                 </div>
               </div>
@@ -246,7 +251,7 @@ export default function AdminSubscriptions() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                  <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-xs">
                     <th className="py-3.5 px-4">Customer</th>
                     <th className="py-3.5 px-4">Plan</th>
                     <th className="py-3.5 px-4">Status</th>
@@ -262,17 +267,17 @@ export default function AdminSubscriptions() {
                         <div className="font-bold text-slate-900">
                           {s.customerId?.userId?.fullName || s.customerId?.fullName || 'Customer'}
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs text-slate-400">
                           {s.customerId?.userId?.mobile || s.customerId?.phone || ''}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-800">{s.plan?.name || s.planId?.name || 'Standard Plan'}</div>
-                        <div className="text-[11px] text-slate-400">₹{s.totalPaid} paid via {s.paymentMethod || 'CASH'}</div>
+                        <div className="text-xs text-slate-400">₹{s.totalPaid} paid via {s.paymentMethod || 'CASH'}</div>
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
                             s.status === 'ACTIVE'
                               ? 'bg-emerald-100 text-emerald-800'
                               : s.status === 'PENDING_APPROVAL'
@@ -299,7 +304,7 @@ export default function AdminSubscriptions() {
                             {approvingId === (s._id || s.id) ? 'Approving...' : 'Approve Payment'}
                           </button>
                         ) : (
-                          <span className="text-[11px] text-slate-400">Verified</span>
+                          <span className="text-xs text-slate-400">Verified</span>
                         )}
                       </td>
                     </tr>
@@ -322,7 +327,7 @@ export default function AdminSubscriptions() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Plan Name *
                 </label>
-                <input
+                <input aria-label={"Plan Name"}
                   type="text"
                   value={formData.name}
                   onChange={(e) => {
@@ -335,7 +340,7 @@ export default function AdminSubscriptions() {
                   }}
                   required
                   placeholder="e.g. Platinum Home Care"
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
 
@@ -343,12 +348,12 @@ export default function AdminSubscriptions() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Plan Slug *
                 </label>
-                <input
+                <input aria-label={"Plan Slug"}
                   type="text"
                   value={formData.slug}
                   onChange={(e) => setFormData((prev) => ({ ...prev, slug: e.target.value }))}
                   required
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
               </div>
 
@@ -357,13 +362,13 @@ export default function AdminSubscriptions() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Price (₹) *
                   </label>
-                  <input
+                  <input aria-label={"Price (₹)"}
                     type="number"
                     value={formData.price}
                     onChange={(e) => setFormData((prev) => ({ ...prev, price: e.target.value }))}
                     required
                     min={0}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                   />
                 </div>
 
@@ -371,12 +376,12 @@ export default function AdminSubscriptions() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Duration (Days)
                   </label>
-                  <input
+                  <input aria-label={"Duration (Days)"}
                     type="number"
                     value={formData.durationDays}
                     onChange={(e) => setFormData((prev) => ({ ...prev, durationDays: e.target.value }))}
                     required
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                   />
                 </div>
               </div>
@@ -386,12 +391,12 @@ export default function AdminSubscriptions() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Service Visit Limit
                   </label>
-                  <input
+                  <input aria-label={"Service Visit Limit"}
                     type="number"
                     value={formData.serviceLimit}
                     onChange={(e) => setFormData((prev) => ({ ...prev, serviceLimit: e.target.value }))}
                     required
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                   />
                 </div>
 
@@ -399,10 +404,10 @@ export default function AdminSubscriptions() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Tier
                   </label>
-                  <select
+                  <select aria-label={"Tier"}
                     value={formData.tier}
                     onChange={(e) => setFormData((prev) => ({ ...prev, tier: e.target.value }))}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                   >
                     <option value="SILVER">Silver</option>
                     <option value="GOLD">Gold</option>
@@ -415,11 +420,11 @@ export default function AdminSubscriptions() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Description
                 </label>
-                <textarea
+                <textarea aria-label={"Description"}
                   value={formData.description}
                   onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
                   rows={2}
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
 
@@ -427,11 +432,11 @@ export default function AdminSubscriptions() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Features (One per line)
                 </label>
-                <textarea
+                <textarea aria-label={"Features (One per line)"}
                   value={formData.features}
                   onChange={(e) => setFormData((prev) => ({ ...prev, features: e.target.value }))}
                   rows={3}
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500 font-mono"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono"
                 />
               </div>
 
