@@ -120,11 +120,29 @@ async function resolveSrvUriViaDoH(srvUri) {
   return `mongodb://${auth}${hosts.join(',')}${pathname}${query ? `?${query}` : ''}`;
 }
 
-async function connectWithOptions(targetUri) {
+async function connectWithOptions(targetUri, timeoutMs) {
+  const defaultTimeout = process.env.NODE_ENV === 'production' ? 10000 : 4000;
   return mongoose.connect(targetUri, {
-    serverSelectionTimeoutMS: 10000,
+    serverSelectionTimeoutMS: timeoutMs ?? defaultTimeout,
     autoIndex: true,
   });
+}
+
+function resolveLocalFallbackUri(srvUri) {
+  try {
+    const parsed = new URL(srvUri);
+    const dbName = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '/sevasetu';
+    return `mongodb://127.0.0.1:27017${dbName}`;
+  } catch {
+    return 'mongodb://127.0.0.1:27017/sevasetu';
+  }
+}
+
+function isNetworkOrSelectionFailure(error) {
+  return (
+    /ServerSelectionError/i.test(String(error?.name || '')) ||
+    isDnsSrvFailure(error)
+  );
 }
 
 async function tryConnectViaDoH(mongoUri) {
@@ -180,7 +198,23 @@ export async function connectDB(uri = process.env.MONGODB_URI) {
     console.log(`✅ MongoDB connected successfully to ${safeUri}`);
     return mongoose.connection;
   } catch (error) {
-    const isPortOrNetworkBlock = error?.name === 'MongoServerSelectionError';
+    const isDevLocal =
+      (!process.env.NODE_ENV || process.env.NODE_ENV === 'development') &&
+      !process.env.VERCEL;
+
+    if (isDevLocal && isSrv && isNetworkOrSelectionFailure(error)) {
+      const localUri = resolveLocalFallbackUri(mongoUri);
+      try {
+        await connectWithOptions(localUri, 3000);
+        hasConnectedOnce = true;
+        console.warn(`⚠️ Atlas unreachable from local network; connected to local MongoDB at ${localUri}`);
+        return mongoose.connection;
+      } catch (localError) {
+        console.warn(`⚠️ Local MongoDB fallback at ${localUri} unavailable: ${localError.message}`);
+      }
+    }
+
+    const isPortOrNetworkBlock = /ServerSelectionError/i.test(String(error?.name || ''));
     const hint = isPortOrNetworkBlock
       ? ' (Check that outbound TCP port 27017 is allowed on your network/firewall and your IP is allowed in MongoDB Atlas Network Access.)'
       : '';
