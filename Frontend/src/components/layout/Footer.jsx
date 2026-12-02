@@ -89,15 +89,15 @@ export default function Footer() {
             <div className="space-y-2.5 text-xs text-slate-400">
               <p className="flex items-center">
                 <Phone className="w-4 h-4 text-primary-400 mr-2 shrink-0" />
-                <span>Toll-Free: 1800-7382-7388</span>
+                <span>****</span>
               </p>
               <p className="flex items-center">
                 <Mail className="w-4 h-4 text-primary-400 mr-2 shrink-0" />
-                <span>support@sevasetu.com</span>
+                <span>****</span>
               </p>
               <p className="flex items-center">
                 <MapPin className="w-4 h-4 text-primary-400 mr-2 shrink-0" />
-                <span>Mumbai / National Operations Hub</span>
+                <span>****</span>
               </p>
             </div>
           </div>
