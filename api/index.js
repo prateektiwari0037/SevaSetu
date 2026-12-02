@@ -14,12 +14,20 @@ export default async function handler(req, res) {
     }
 
     await ensureDB();
-    return app(req, res);
+
+    await new Promise((resolve, reject) => {
+      res.once('finish', resolve);
+      res.once('close', resolve);
+      res.once('error', reject);
+      app(req, res);
+    });
   } catch (error) {
     console.error('Vercel API handler error:', error?.message || error);
-    return res.status(503).json({
-      success: false,
-      message: 'Service temporarily unavailable. Please verify database connectivity and environment variables.',
-    });
+    if (!res.headersSent) {
+      res.status(503).json({
+        success: false,
+        message: 'Service temporarily unavailable. Please verify database connectivity and environment variables.',
+      });
+    }
   }
 }
