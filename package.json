@@ -20,6 +20,19 @@
     "verify": "npm --prefix Backend run verify",
     "test": "npm --prefix Backend test"
   },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.12.2",
+    "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1"
+  },
   "keywords": [
     "hyperlocal",
     "marketplace",
