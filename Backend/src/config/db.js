@@ -7,6 +7,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 let memoryServer = null;
+let pendingConnectPromise = null;
+
+export async function ensureDB(uri = process.env.MONGODB_URI) {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+  if (!pendingConnectPromise) {
+    pendingConnectPromise = connectDB(uri).finally(() => {
+      pendingConnectPromise = null;
+    });
+  }
+  return pendingConnectPromise;
+}
 
 function maskMongoUri(uri = '') {
   return String(uri).replace(/(\/\/)([^:@\s]+):([^@\s]+)@/, '$1***:***@');

@@ -9,12 +9,14 @@ import { fileURLToPath } from 'url';
 import mongoose from 'mongoose';
 import apiRouter from './routes/api.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { UPLOADS_ROOT, PUBLIC_UPLOAD_DIR } from './middleware/upload.js';
 import { successResponse, errorResponse } from './utils/apiResponse.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Security Headers
 app.use(
@@ -24,8 +26,17 @@ app.use(
 );
 
 // CORS allowlist configuration
+const envOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+  .filter(Boolean)
+  .map((host) => (host.startsWith('http') ? host : `https://${host}`));
 const allowedOrigins = [
-  process.env.CLIENT_URL || 'http://localhost:5173',
+  ...envOrigins,
+  ...vercelOrigins,
+  'http://localhost:5173',
   'http://localhost:3000',
   'http://127.0.0.1:5173',
   'http://127.0.0.1:3000',
@@ -36,6 +47,10 @@ app.use(
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, curl, or server-to-server)
       if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      // Allow Vercel deployment and preview domains when running on Vercel
+      if (process.env.VERCEL && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) {
         return callback(null, true);
       }
       return callback(new Error('CORS policy: Not allowed by Access-Control-Allow-Origin'));
@@ -76,12 +91,12 @@ app.use((req, res, next) => {
 });
 
 // Public static file serving (private KYC files live in /uploads/private and require authenticated access)
-app.use('/uploads/public', express.static(path.join(__dirname, '../uploads/public')));
+app.use('/uploads/public', express.static(PUBLIC_UPLOAD_DIR));
 app.use('/uploads', (req, res, next) => {
   if (req.path.startsWith('/private')) {
     return errorResponse(res, 'Private documents require authenticated access', 403);
   }
-  return express.static(path.join(__dirname, '../uploads'))(req, res, next);
+  return express.static(UPLOADS_ROOT)(req, res, next);
 });
 
 // Health check endpoint

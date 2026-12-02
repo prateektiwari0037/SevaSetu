@@ -1,18 +1,25 @@
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export const UPLOADS_ROOT = path.join(__dirname, '../../uploads');
+export const UPLOADS_ROOT = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'sevasetu-uploads')
+  : path.join(__dirname, '../../uploads');
 export const PUBLIC_UPLOAD_DIR = path.join(UPLOADS_ROOT, 'public');
 export const PRIVATE_UPLOAD_DIR = path.join(UPLOADS_ROOT, 'private');
 
 for (const dir of [UPLOADS_ROOT, PUBLIC_UPLOAD_DIR, PRIVATE_UPLOAD_DIR]) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+  try {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+  } catch (err) {
+    console.warn(`Upload directory initialization skipped for ${dir}: ${err.message}`);
   }
 }
 
