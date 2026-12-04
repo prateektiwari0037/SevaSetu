@@ -3,7 +3,15 @@
   "version": 2,
   "rewrites": [
     {
-      "source": "/((?!assets/|manifest\\.webmanifest|sw\\.js|favicon\\.svg|icon-.*\\.png|apple-touch-icon\\.png).*)",
+      "source": "/api/(.*)",
+      "destination": "https://sevasetu-ph2z.onrender.com/api/$1"
+    },
+    {
+      "source": "/uploads/(.*)",
+      "destination": "https://sevasetu-ph2z.onrender.com/uploads/$1"
+    },
+    {
+      "source": "/((?!api/|uploads/|assets/|manifest\\.webmanifest|sw\\.js|favicon\\.svg|icon-.*\\.png|apple-touch-icon\\.png).*)",
       "destination": "/index.html"
     }
   ],

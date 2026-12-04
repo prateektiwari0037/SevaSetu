@@ -26,13 +26,14 @@ app.use(
 );
 
 // CORS allowlist configuration
+const normalizeOrigin = (value) => String(value || '').trim().replace(/\/+$/, '');
 const envOrigins = (process.env.CLIENT_URL || '')
   .split(',')
-  .map((s) => s.trim())
+  .map(normalizeOrigin)
   .filter(Boolean);
 const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
   .filter(Boolean)
-  .map((host) => (host.startsWith('http') ? host : `https://${host}`));
+  .map((host) => normalizeOrigin(host.startsWith('http') ? host : `https://${host}`));
 const allowedOrigins = [
   ...envOrigins,
   ...vercelOrigins,
@@ -41,21 +42,28 @@ const allowedOrigins = [
   'http://127.0.0.1:5173',
   'http://127.0.0.1:3000',
 ];
+const SEVA_SETU_VERCEL_ORIGIN_RE = /^https:\/\/seva-?setu(?:-[a-z0-9-]+)*\.vercel\.app$/i;
 
 app.use(
   cors({
     origin: (origin, callback) => {
+      const normalizedOrigin = normalizeOrigin(origin);
       // Allow requests with no origin (like mobile apps, curl, or server-to-server)
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+      // Allow SevaSetu Vercel production and preview deployments (e.g. when backend runs on Render)
+      if (SEVA_SETU_VERCEL_ORIGIN_RE.test(normalizedOrigin)) {
         return callback(null, true);
       }
       // Allow Vercel deployment and preview domains when running on Vercel
-      if (process.env.VERCEL && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) {
+      if (process.env.VERCEL && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalizedOrigin)) {
         return callback(null, true);
       }
       return callback(new Error('CORS policy: Not allowed by Access-Control-Allow-Origin'));
     },
     credentials: true,
+    optionsSuccessStatus: 204,
   })
 );
 
