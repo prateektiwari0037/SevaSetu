@@ -36,5 +36,6 @@ lerna-debug.log*
 *.sw?
 
 # Uploads
-server/uploads/
-uploads/
+/server/uploads/
+/uploads/
+/Backend/uploads/

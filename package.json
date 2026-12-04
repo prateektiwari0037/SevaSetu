@@ -4,7 +4,7 @@
   "type": "module",
   "description": "SevaSetu – Hyperlocal Service Marketplace Platform",
   "engines": {
-    "node": ">=20.0.0"
+    "node": "22.x"
   },
   "scripts": {
     "build": "npm --prefix Frontend run build",
