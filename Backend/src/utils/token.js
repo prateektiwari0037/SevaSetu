@@ -45,20 +45,29 @@ export async function createRefreshSession(user, req) {
   return { rawRefreshToken, session };
 }
 
-export function setRefreshCookie(res, rawRefreshToken) {
-  const isProduction = process.env.NODE_ENV === 'production';
-  res.cookie('sevasetu_refresh_token', rawRefreshToken, {
+function getRefreshCookieOptions(res) {
+  const req = res?.req;
+  const forwardedProto = String(req?.headers?.['x-forwarded-proto'] || '').toLowerCase();
+  const isHttps =
+    process.env.NODE_ENV === 'production' ||
+    Boolean(req?.secure) ||
+    forwardedProto.includes('https');
+
+  return {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
-    maxAge: REFRESH_DAYS * 24 * 60 * 60 * 1000,
+    secure: isHttps,
+    sameSite: isHttps ? 'none' : 'lax',
     path: '/api/v1/auth',
+  };
+}
+
+export function setRefreshCookie(res, rawRefreshToken) {
+  res.cookie('sevasetu_refresh_token', rawRefreshToken, {
+    ...getRefreshCookieOptions(res),
+    maxAge: REFRESH_DAYS * 24 * 60 * 60 * 1000,
   });
 }
 
 export function clearRefreshCookie(res) {
-  res.clearCookie('sevasetu_refresh_token', {
-    httpOnly: true,
-    path: '/api/v1/auth',
-  });
+  res.clearCookie('sevasetu_refresh_token', getRefreshCookieOptions(res));
 }
